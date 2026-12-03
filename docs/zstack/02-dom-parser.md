@@ -53,16 +53,57 @@ type Message = {
 
 ## 2. 구현
 - 커밋:
+  - `52d5ea9` feat: 메시지 데이터 모양과 제타 셀렉터 모음(zeta-map.ts)
+  - `0ac9596` feat: 본문 하나를 대사·상황 묘사 조각으로 나누는 parseSegments
+  - `4333075` feat: 메시지 행 하나를 읽는 readRow (블록, 화자, 활성 슬라이드)
+  - `88cff85` feat: 메시지 목록 전체를 읽는 readLog와 개수 요약 countMessages
+  - `68f0302` feat: frame 스크립트가 제타 대화를 읽어 개수만 로그로 남긴다 (헬스체크)
+- 파일
+
+| 파일 | 하는 일 |
+|---|---|
+| `src/shared/message.ts` | `Segment`, `Block`, `Message` 타입 |
+| `src/frame/zeta-map.ts` | 제타 셀렉터와 구조 상수 (여기에만 둔다) |
+| `src/frame/parse.ts` | `parseSegments`(본문 → 조각) → `readRow`(행 → 메시지) → `readLog`(목록 → 메시지들), `countMessages`(개수 요약) |
+| `src/frame/fixtures.ts` | 테스트용 가짜 제타 DOM을 만드는 함수 (구조만 실제와 같음) |
+| `src/frame/index.ts` | 대화 iframe에서 한 번 읽고 개수만 로그 |
+
+읽는 순서: `parseSegments`가 가장 안쪽이고, `readRow`가 그걸 블록마다 부르고, `readLog`가 그걸 행마다 부른다.
 
 ## 3. 자동 검증
-- 테스트:
-- 헬스체크:
+- 테스트: `npm test` → Test Files 4 passed, Tests 22 passed
+  - `parse.test.ts` 7개 (`parseSegments`), `read-row.test.ts` 6개 (`readRow`), `read-log.test.ts` 5개 (`readLog`, `countMessages`), 기존 `zeta-url.test.ts` 4개
+- 타입: `npm run typecheck` → 오류 없음
+- 빌드: `npm run build` → `dist/frame.js`, `dist/top.js`, `dist/manifest.json`
+- **테스트가 실제로 잡아내는지 확인** (규칙을 일부러 깨뜨렸다가 되돌림)
+
+| 깨뜨린 것 | 실패한 테스트 |
+|---|---|
+| `*` 안쪽을 묘사로 보지 않게 함 | S2-5 2개 |
+| `SPEAKER_MAX_UP`을 3 → 2 | S2-2 ~ S2-6 5개 (화자 이름을 못 찾음) |
+| 활성 슬라이드 대신 행 전체를 읽음 | S2-6 1개 |
+| `data-index` 정렬을 뺌 | S2-7 2개 |
+
+- 헬스체크 (S2-8): **은관님 크롬에서 확인 대기**
 
 ## 4. 근거와 결정
 | 수용 기준 | 근거 |
 |---|---|
+| S2-1 | `src/frame/zeta-map.ts`에만 셀렉터·상수가 있다. `parse.ts`, `index.ts`는 이 파일에서 가져다 쓴다. `docs/zeta-map.md` 2절에 코드와의 대응을 적었다 |
+| S2-2 | `read-row.test.ts` "내 메시지 행: role이 user이고…", `parse.test.ts` "내 메시지: <p> 없이…" |
+| S2-3 | `read-row.test.ts` "캐릭터 응답 행…", `parse.test.ts` "캐릭터 응답…", "같은 종류라도 문단이 다르면…", "한 문단 안에…" |
+| S2-4 | `read-row.test.ts` "해설 블록과 여러 인물 말풍선이 섞인 행…" |
+| S2-5 | `read-row.test.ts` "생성 중인 행…", `parse.test.ts` "생성 중인 원문의 *...*", "닫히지 않은 * 뒤는…" |
+| S2-6 | `read-row.test.ts` "재생성 답변이 여러 슬라이드에 있으면…" |
+| S2-7 | `read-log.test.ts` "first-guide 행을 빼고…", "state를 키 접두사대로…" |
+| S2-8 | `read-log.test.ts` "결과에 대화 텍스트가 들어가지 않는다" + **실제 크롬 로그 (대기)** |
 
 - 결정:
+  - **모르는 키 접두사 행은 건너뛴다 (`readRow` → `null`)**: 스파이크는 `state: 'other'`로 남겼지만, 명세의 `state`에는 `other`가 없다. 대화가 아닌 행이 PiP에 섞이는 것보다 빠지는 쪽이 안전하다고 봤다. 대안: `other` 상태 추가 → PiP가 그 상태를 알아야 해서 미룸. 근거: 지금까지 관찰된 접두사는 `message-`, `pending-user-`, `local-reply-`, `first-guide`뿐 (`zeta-map.md` "행 키의 변화")
+  - **스파이크에서 옮기지 않은 줄**: "내 말풍선에 `.chat`이 없으면 말풍선 자체를 본문으로 본다"는 대체 규칙. 실제로 관찰된 적이 없는 경우라 근거가 없다. 디버그용 `found`, `skeleton`, `diag`, 메시지 단위 `speaker`, `paras`도 명세의 데이터 모양에 없어서 뺐다
+  - **같은 종류는 같은 문단 안에서만 합친다**: 묘사 문단 두 개가 이어지면 조각 두 개로 남긴다. PiP에서 문단 경계를 살릴 수 있게 하려는 것 (스파이크와 같음)
+  - **fixture는 `.html` 파일이 아니라 TS 함수**: `?raw` 가져오기를 쓰면 타입 설정이 늘어난다. 함수마다 "어느 단계에 이름이 있는지"를 주석으로 적어서 구조를 읽을 수 있게 했다
+  - **헬스체크는 감시 없이 10초 동안 기다렸다가 한 번만 읽는다**: DOM 감시(MutationObserver)는 단위 03 범위다
 
 ## 5. 이해 확인
 ### 질문과 내 답

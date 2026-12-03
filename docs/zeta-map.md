@@ -31,6 +31,11 @@ https://zeta-ai.io/{locale}/rooms/{roomId}        ← 최상위 프레임
 셀렉터 우선순위: `data-testid` > `role`/`name` 같은 의미 속성 > `data-*` > 클래스.
 Tailwind 레이아웃 클래스(`flex`, `py-2` 등)는 쓰지 않는다.
 
+**코드와의 대응**: 제품 코드가 쓰는 셀렉터와 상수는 `src/frame/zeta-map.ts`에만 있다 (단위 02, S2-1).
+지금 코드에 있는 것: `SEL.log`, `SEL.row`, `SEL.userBubble`, `SEL.activeSlide`, `SEL.body`, `SEL.speaker`, `SEL.paragraph`(`p`),
+`ACTION_TAG`(`EM`), `ACTION_MARK`(`*`), `SPEAKER_MAX_UP`(3), `KEY_PREFIXES`, `WARM_FRAME_SUFFIX`.
+입력창·전송 버튼처럼 아래 표에만 있는 셀렉터는 그 기능을 만드는 단위(05)에서 코드로 옮긴다.
+
 | 대상 | 셀렉터 | 안정성 | 비고 |
 |---|---|---|---|
 | 메시지 목록 (스크롤 영역) | `[role="log"]` | 높음 | `aria-label="Chat messages"`는 영어 고정으로 보이지만 언어 설정에 따라 바뀔 수 있어 쓰지 않음. `flex-col-reverse` |
