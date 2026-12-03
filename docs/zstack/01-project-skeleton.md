@@ -29,17 +29,29 @@
 - 개발 중 자동 재빌드(watch) — 있으면 편하지만 이해할 것이 늘어나서 미룸
 
 ## 2. 구현
-- 커밋:
+- 커밋: `c54e60b` docs: zstack 검증 프로세스 정의 / `4d3c1f8` build: 프로젝트 뼈대 (TypeScript + esbuild + Vitest)
+- 파일: `build.mjs`, `src/manifest.json`, `src/top/index.ts`, `src/frame/index.ts`, `src/shared/log.ts`, `src/shared/zeta-url.ts`(+ 테스트), `tsconfig.json`, `vitest.config.ts`
 
 ## 3. 자동 검증
-- 테스트:
-- 헬스체크:
+- 빌드: `npm run build` → `dist/top.js`, `dist/frame.js`, `dist/manifest.json`
+- 테스트: `npm test` → Test Files 1 passed, Tests 3 passed (`roomIdFromPath`)
+- 타입: `npm run typecheck` → 오류 없음
+- 헬스체크: 실제 크롬에 `dist/` 로드 후 제타 대화방 새로고침 → 콘솔에 `[z2] top`과 `[z2] frame` 두 줄 (은관님 확인). 최상위 프레임에는 `html[data-z2="top"]` 표식도 남긴다
 
 ## 4. 근거와 결정
 | 수용 기준 | 근거 |
 |---|---|
+| S1-1 | `npm run build` 출력, `dist/` 파일 3개 |
+| S1-2 | `npm test` 3개 통과 |
+| S1-3 | 은관님 크롬 콘솔에서 top·frame 로그 둘 다 확인 |
+| S1-4 | `npm run typecheck` 종료 코드 0 |
 
 - 결정:
+  - **esbuild 직접 호출 (Vite 아님)**: 진입점 2개를 파일 2개로 묶기만 하면 된다. 빌드 스크립트 20줄로 전부 읽을 수 있는 쪽을 택했다
+  - **`format: 'iife'`**: content script는 ES module `import`를 쓸 수 없고, 같은 페이지의 다른 스크립트와 전역 변수가 섞이지 않아야 한다
+  - **`sourcemap: 'inline'`**: 개발 중 DevTools에서 원래 `.ts`로 디버깅. 배포용 빌드에서는 빼야 한다 (나중 단위)
+  - **watch 없음**: 매번 `npm run build` 후 확장 새로고침. 편의보다 이해할 것을 줄이는 쪽
+  - **background 없음**: 이번 단위엔 프레임 간 메시지가 없다. 단위 03에서 추가
 
 ## 5. 이해 확인
 ### 질문과 내 답
