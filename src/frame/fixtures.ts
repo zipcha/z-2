@@ -50,21 +50,31 @@ export function speakerBlock(name: string, chatHtml: string): string {
 }
 
 /**
- * 캐릭터 쪽 해설 블록 하나 (≡ 아이콘, 말풍선 없음).
- * .chat에서 3단계 위까지 화자 이름이 없다.
+ * 캐릭터 쪽 해설 블록 하나 (≡ 아이콘, 말풍선 없음). 2026-12-03 인트로 해설 행에서 본 구조.
+ * .chat → div.flex-col(1) → 메뉴가 붙는 상자(2) → div.flex-row(3). 3단계 안에 화자 이름이 없다.
  */
 export function narrationBlock(chatHtml: string): string {
   return `
 <div class="relative flex flex-col">
-  <div class="flex flex-row items-start gap-1.5 py-2 pl-2">
-    <svg class="size-4"></svg>
-    <div class="flex min-w-0 flex-col">
-      <div class="relative min-w-0">
-        <div class="[overflow-wrap:anywhere] whitespace-pre-wrap text-gray-200 chat">${chatHtml}</div>
+  <div class="flex flex-row items-start px-2 py-3">
+    <div class="flex flex-row gap-2 rounded-12 p-2 pr-0 bg-gray-main message-context-menu-trigger">
+      <svg class="size-4"></svg>
+      <div class="flex flex-[0_1_auto] flex-col">
+        <div class="chat [overflow-wrap:anywhere] whitespace-pre-wrap text-gray-200">${chatHtml}</div>
       </div>
+      <div class="pointer-events-none shrink-0 self-end"><svg></svg></div>
     </div>
   </div>
 </div>`;
+}
+
+/**
+ * swiper 없이 완성된 캐릭터 쪽 행. 대화방 맨 위의 인트로(에피소드 시작 장면) 해설이 이렇다.
+ * 재생성할 수 없는 메시지라 카드(슬라이드)가 없는 것으로 보인다.
+ */
+export function plainCharRow(index: number, key: string, blocks: string): string {
+  return `
+<div data-index="${index}" data-key="${key}" class="absolute top-0 left-0 flex w-full flex-col">${blocks}</div>`;
 }
 
 /**

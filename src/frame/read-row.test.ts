@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { charRow, mount, narrationBlock, speakerBlock, streamingRow, userRow } from './fixtures';
+import { charRow, mount, narrationBlock, plainCharRow, speakerBlock, streamingRow, userRow } from './fixtures';
 import { readRow } from './parse';
 
 describe('readRow', () => {
@@ -104,6 +104,17 @@ describe('readRow', () => {
       ),
     );
     expect(readRow(row)?.blocks).toEqual([{ speaker: '인물A', segments: [{ kind: 'speech', text: '두번째 답변' }] }]);
+  });
+
+  it('swiper 없이 완성된 인트로 해설 행도 해설 블록으로 읽는다', () => {
+    const row = mount(plainCharRow(1, 'message-MESSAGE-1000-zzzz', narrationBlock('<p><em>해설1</em></p>')));
+    expect(readRow(row)).toEqual({
+      index: 1,
+      key: 'message-MESSAGE-1000-zzzz',
+      state: 'final',
+      role: 'char',
+      blocks: [{ speaker: null, segments: [{ kind: 'action', text: '해설1' }] }],
+    });
   });
 
   it('모르는 키 접두사나 숫자가 아닌 data-index는 대화 행이 아니다', () => {
