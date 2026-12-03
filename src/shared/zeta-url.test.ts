@@ -15,4 +15,8 @@ describe('roomIdFromPath', () => {
     expect(roomIdFromPath('/ko')).toBeNull();
     expect(roomIdFromPath('/')).toBeNull();
   });
+
+  it('방 경로 뒤에 다른 경로가 더 붙으면 null', () => {
+    expect(roomIdFromPath('/ko/rooms/abc/messages')).toBeNull();
+  });
 });
