@@ -71,8 +71,8 @@ type Message = {
 읽는 순서: `parseSegments`가 가장 안쪽이고, `readRow`가 그걸 블록마다 부르고, `readLog`가 그걸 행마다 부른다.
 
 ## 3. 자동 검증
-- 테스트: `npm test` → Test Files 4 passed, Tests 22 passed
-  - `parse.test.ts` 7개 (`parseSegments`), `read-row.test.ts` 6개 (`readRow`), `read-log.test.ts` 5개 (`readLog`, `countMessages`), 기존 `zeta-url.test.ts` 4개
+- 테스트: `npm test` → Test Files 4 passed, Tests 23 passed
+  - `parse.test.ts` 7개 (`parseSegments`), `read-row.test.ts` 7개 (`readRow`), `read-log.test.ts` 5개 (`readLog`, `countMessages`), 기존 `zeta-url.test.ts` 4개
 - 타입: `npm run typecheck` → 오류 없음
 - 빌드: `npm run build` → `dist/frame.js`, `dist/top.js`, `dist/manifest.json`
 - **테스트가 실제로 잡아내는지 확인** (규칙을 일부러 깨뜨렸다가 되돌림)
@@ -84,7 +84,15 @@ type Message = {
 | 활성 슬라이드 대신 행 전체를 읽음 | S2-6 1개 |
 | `data-index` 정렬을 뺌 | S2-7 2개 |
 
-- 헬스체크 (S2-8): **은관님 크롬에서 확인 대기**
+- 헬스체크 (S2-8): 은관님 크롬, 제타 대화방 새로고침 후 콘솔
+  ```
+  [z2] top {room: true}
+  [z2] frame {path: '/v1/index.html'}
+  [z2] frame read {rows: 3, user: 1, char: 2, narration: 2}
+  ```
+  - 구조 확인 스크립트(텍스트 없이 키·개수만)로 대조: 1번 행 인트로 해설(이름 0, 해설 1) / 2번 행 내 메시지 / 3번 행 블록 3개(이름 2 + 해설 1) → 개수 일치
+  - 맨 위 해설 줄이 "안내 문구처럼 보이는데 대화에 포함되나?"를 은관님이 짚었다. 구조를 보니 `message-` 키와 메뉴 트리거가 있는 일반 메시지(인트로 해설)라서 **포함이 맞다**고 판단. swiper 없는 완성 행이라는 새 사실을 테스트로 고정 ("swiper 없이 완성된 인트로 해설 행도…")
+  - Claude가 Claude in Chrome으로 직접 확인하려 했으나, 콘솔 읽기 도구가 iframe 로그를 읽지 못해 은관님이 확인 (`zeta-map.md` 3절 #15)
 
 ## 4. 근거와 결정
 | 수용 기준 | 근거 |
@@ -96,7 +104,7 @@ type Message = {
 | S2-5 | `read-row.test.ts` "생성 중인 행…", `parse.test.ts` "생성 중인 원문의 *...*", "닫히지 않은 * 뒤는…" |
 | S2-6 | `read-row.test.ts` "재생성 답변이 여러 슬라이드에 있으면…" |
 | S2-7 | `read-log.test.ts` "first-guide 행을 빼고…", "state를 키 접두사대로…" |
-| S2-8 | `read-log.test.ts` "결과에 대화 텍스트가 들어가지 않는다" + **실제 크롬 로그 (대기)** |
+| S2-8 | `read-log.test.ts` "결과에 대화 텍스트가 들어가지 않는다" + 실제 크롬 로그 `{rows: 3, user: 1, char: 2, narration: 2}`, 구조 대조로 개수 일치 확인 |
 
 - 결정:
   - **모르는 키 접두사 행은 건너뛴다 (`readRow` → `null`)**: 스파이크는 `state: 'other'`로 남겼지만, 명세의 `state`에는 `other`가 없다. 대화가 아닌 행이 PiP에 섞이는 것보다 빠지는 쪽이 안전하다고 봤다. 대안: `other` 상태 추가 → PiP가 그 상태를 알아야 해서 미룸. 근거: 지금까지 관찰된 접두사는 `message-`, `pending-user-`, `local-reply-`, `first-guide`뿐 (`zeta-map.md` "행 키의 변화")
