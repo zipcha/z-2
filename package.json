@@ -1,0 +1,19 @@
+{
+  "name": "z-2",
+  "private": true,
+  "version": "0.1.0",
+  "description": "제타 스텔스 메신저: 제타 대화를 업무 메신저 모양의 PiP 창에서 이어가는 크롬 확장",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.9",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
