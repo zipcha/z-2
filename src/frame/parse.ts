@@ -5,6 +5,31 @@ import type { Block, Message, Segment } from '../shared/message';
 import { ACTION_MARK, ACTION_TAG, KEY_PREFIXES, SEL, SPEAKER_MAX_UP } from './zeta-map';
 
 /**
+ * 메시지 목록([role="log"]) 전체를 읽는다 (S2-7).
+ * 안내 줄(first-guide)과 대화 행이 아닌 것은 빼고, data-index 순으로 정렬한다.
+ * 가상 스크롤이라 DOM 순서는 믿지 않는다.
+ */
+export function readLog(log: Element): Message[] {
+  const messages: Message[] = [];
+  for (const row of log.querySelectorAll<HTMLElement>(SEL.row)) {
+    const message = readRow(row);
+    if (message) messages.push(message);
+  }
+  return messages.sort((a, b) => a.index - b.index);
+}
+
+/** 헬스체크 로그용 개수 요약. 텍스트는 절대 담지 않는다 (S2-8) */
+export function countMessages(messages: Message[]) {
+  const char = messages.filter((m) => m.role === 'char');
+  return {
+    rows: messages.length,
+    user: messages.length - char.length,
+    char: char.length,
+    narration: char.flatMap((m) => m.blocks).filter((b) => b.speaker === null).length,
+  };
+}
+
+/**
  * 메시지 행 하나를 읽는다. 대화 행이 아니면(접두사를 모르는 키, 숫자가 아닌 data-index) null.
  *
  * - 내 행: 내 말풍선(.bg-bubble-user) 안의 본문만 읽는다
