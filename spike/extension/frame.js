@@ -49,17 +49,45 @@
     const scope = isUser ? row.querySelector(S.userBubble) : (row.querySelector(S.activeSlide) || row);
     let bodies = scope ? (scope.matches(S.body) ? [scope] : [...scope.querySelectorAll(S.body)]) : [];
     if (!bodies.length && isUser && scope) bodies = [scope]; // 내 말풍선에 .chat이 없으면 말풍선 자체를 본문으로
-    const speaker = row.querySelector(S.speaker);
+    // 한 행에 해설과 여러 인물의 말풍선이 섞일 수 있어서 .chat 하나를 블록 하나로 본다.
+    // 이름이 붙은 블록 = 인물 대사, 이름이 없는 캐릭터 쪽 블록 = 해설(≡)
+    const blocks = bodies.map((b) => {
+      const speaker = speakerOf(b, row);
+      return { speaker, narration: !isUser && !speaker, paras: parseBodies([b]) };
+    });
+    // 같은 화자의 연속 블록(생성 중 덩어리)은 하나로 합친다
+    const merged = [];
+    for (const b of blocks) {
+      const last = merged[merged.length - 1];
+      if (last && last.speaker === b.speaker && last.narration === b.narration) last.paras.push(...b.paras);
+      else merged.push(b);
+    }
     const key = row.dataset.key;
     return {
       key,
       state: key.startsWith('message-') ? 'final' : key.startsWith('pending-user-') ? 'pending' : key.startsWith('local-reply-') ? 'local' : 'other',
       index: Number(row.dataset.index),
       role: isUser ? 'user' : 'char',
-      speaker: speaker ? speaker.textContent.trim() : '',
+      speaker: (merged.find((b) => b.speaker) || {}).speaker || '',
       found: { body: bodies.length, activeSlide: !!row.querySelector(S.activeSlide) },
-      paras: parseBodies(bodies),
+      blocks: merged,
+      paras: merged.flatMap((b) => b.paras),
     };
+  }
+
+  // .chat에서 위로 최대 3단계 올라가며 찾는 화자 이름 (2026-12-03 기준: 말풍선은 3단계 위에 이름이 있고,
+  // 해설 블록은 3단계 안에 이름이 없음). 여러 화자를 감싸는 높이에 닿으면 이름 없음(해설)
+  const SPEAKER_MAX_UP = 3;
+  function speakerOf(body, row) {
+    let el = body;
+    for (let up = 0; up < SPEAKER_MAX_UP && el && el !== row; up++) {
+      el = el.parentElement;
+      if (!el) break;
+      const caps = el.querySelectorAll(S.speaker);
+      if (caps.length === 1) return caps[0].textContent.trim();
+      if (caps.length > 1) return null;
+    }
+    return null;
   }
 
   // 텍스트 없이 태그/클래스/data 속성만 남긴 구조 (디버그용)
@@ -84,6 +112,28 @@
         const row = c.closest('[data-key]');
         return { rowKey: row ? mask(row.dataset.key) : null, inLog: !!c.closest(S.log), ps: c.querySelectorAll('p').length, len: c.textContent.length, slide: !!c.closest('.swiper-slide'), activeSlide: !!c.closest(S.activeSlide) };
       }),
+      // 행별 블록: 각 .chat에서 위로 올라가며 처음 만나는 화자 이름(span.caption1)과의 관계
+      rows: [...document.querySelectorAll(S.row)].map((row) => ({
+        key: mask(row.dataset.key),
+        idx: row.dataset.index,
+        user: !!row.querySelector(S.userBubble),
+        blocks: [...row.querySelectorAll(S.body)].map((c) => {
+          let el = c, depth = 0, speaker = null;
+          while (el && el !== row && !speaker) {
+            el = el.parentElement; depth++;
+            const caps = el ? el.querySelectorAll(S.speaker) : [];
+            if (caps.length === 1) speaker = caps[0].textContent.trim();
+            else if (caps.length > 1) break; // 여러 화자를 감싸는 높이까지 올라오면 중단
+          }
+          return { speaker, depth, ps: c.querySelectorAll('p').length, len: c.textContent.length, cls: [...c.classList].filter((k) => !/[:[/]/.test(k)).slice(0, 8).join('.') };
+        }),
+      })),
+      rowSkel: (() => {
+        const rows = [...document.querySelectorAll(S.row)];
+        const pick = rows.find((r) => !r.querySelector(S.userBubble) && !r.querySelector(S.speaker)) || rows[0];
+        const multi = rows.find((r) => r.querySelectorAll(S.body).length > 1);
+        return { noSpeaker: skeleton(pick), multi: skeleton(multi) };
+      })(),
       logs: document.querySelectorAll(S.log).length,
       loading: skeleton(document.querySelector(S.loading)),
       shadowHosts: all.filter((e) => e.shadowRoot).length,
@@ -127,7 +177,7 @@
   }
   setInterval(() => {
     try {
-      send('heartbeat', { ...stat, hasLog: !!document.querySelector(S.log), rows: document.querySelectorAll(S.row).length, loading: !!document.querySelector(S.loading), vis: document.visibilityState });
+      send('heartbeat', { ...stat, hasLog: !!document.querySelector(S.log), rows: document.querySelectorAll(S.row).length, loading: !!document.querySelector(S.loading), vis: document.visibilityState, clock: document.documentElement.dataset.z2Clock || 'none' });
     } catch (e) { /* 확장 컨텍스트가 끊긴 경우 */ }
   }, 2000);
   const schedule = () => { stat.mut++; if (!pending) { pending = true; setTimeout(safeSnapshot, 50); } };

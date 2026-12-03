@@ -153,6 +153,7 @@
       #list{flex:1;overflow-y:auto;padding:8px 12px}
       .m{margin:6px 0}.who{font-weight:700;font-size:13px}.user .who{color:#1264a3}
       .action{color:#8a8a8a;font-style:italic}
+      .narration{padding-left:8px;border-left:2px solid #e0e0e0}
       .err{background:#fff4e5;color:#8a4b00;padding:8px 12px;font-size:13px}
       .st{font-size:12px;color:#8a8a8a;padding:0 12px 4px}
       .hd{font-weight:700;padding:8px 12px;border-bottom:1px solid #ddd}
@@ -182,16 +183,21 @@
     err.textContent = frameError ? '제타 화면 구조를 읽지 못했어요' : '';
     const list = d.getElementById('list');
     const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
-    list.replaceChildren(...ordered().map((m) => {
+    // 메시지 하나가 블록 여러 개(해설, 인물별 말풍선)일 수 있어서 블록 단위로 그린다
+    const blocks = ordered().flatMap((m) => (m.blocks && m.blocks.length ? m.blocks : [{ speaker: m.speaker, narration: false, paras: m.paras }])
+      .map((b) => ({ ...b, role: m.role })));
+    list.replaceChildren(...blocks.map((b) => {
       const el = d.createElement('div');
-      el.className = 'm ' + m.role;
-      const who = d.createElement('div');
-      who.className = 'who';
-      who.textContent = m.speaker || (m.role === 'user' ? '나' : '상대');
-      el.appendChild(who);
-      for (const p of m.paras) {
+      el.className = 'm ' + b.role + (b.narration ? ' narration' : '');
+      if (!b.narration) {
+        const who = d.createElement('div');
+        who.className = 'who';
+        who.textContent = b.speaker || (b.role === 'user' ? '나' : '상대');
+        el.appendChild(who);
+      }
+      for (const p of b.paras) {
         const line = d.createElement('div');
-        if (p.kind === 'action') line.className = 'action';
+        if (p.kind === 'action' || b.narration) line.className = 'action';
         line.textContent = p.text;
         el.appendChild(line);
       }
