@@ -17,6 +17,7 @@ https://zeta-ai.io/{locale}/rooms/{roomId}        ← 최상위 프레임
 
 - 대화 iframe 속성: `sandbox="allow-scripts allow-same-origin"`, `allow="autoplay; clipboard-write; web-share"`. content script 주입에는 문제없음.
 - **주의**: `iframe[name^="zeta-scene-warm-"]`(`frame.pingpong.ai/v1/warm.html`)도 같은 접두사로 존재한다. 대화 iframe은 `/v1/index.html`. iframe 쪽 스크립트는 `warm.html`에서 동작하지 않게 한다.
+  - 2026-12-03 단위 01 확인: 대화방(`/ko/rooms/…`)과 홈(`/ko`) 어디에서도 warm iframe이 없었다(대화 iframe 하나뿐). 거르지 않은 빌드에서도 frame 로그는 한 줄. **항상 있는 게 아니라 어떤 조건에서만 생긴다.** 그 조건은 아직 모른다. 거르는 코드는 방어용으로 둔다.
 - 무료 계정에는 보상형 광고 슬롯(`google_ads_iframe_…/zeta-ai_pc_more_chat_reward02_0`)이 최상위 프레임에 있다. 사용자 관찰로는 전송 후 광고 팝업이 뜬다. 응답 생성에 영향을 주는지는 미확인.
 
 - 메시지와 입력창이 모두 **다른 출처(`frame.pingpong.ai`)의 iframe 안**에 있다.
