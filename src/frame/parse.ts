@@ -1,8 +1,62 @@
 // 제타 대화 iframe의 DOM을 읽어 Message 데이터로 바꾸는 순수 함수들.
 // 감시, 전송, 상태 저장은 하지 않는다. 같은 DOM이면 항상 같은 결과를 돌려준다 (docs/zstack/02-dom-parser.md).
 
-import type { Segment } from '../shared/message';
-import { ACTION_MARK, ACTION_TAG, SEL } from './zeta-map';
+import type { Block, Message, Segment } from '../shared/message';
+import { ACTION_MARK, ACTION_TAG, KEY_PREFIXES, SEL, SPEAKER_MAX_UP } from './zeta-map';
+
+/**
+ * 메시지 행 하나를 읽는다. 대화 행이 아니면(접두사를 모르는 키, 숫자가 아닌 data-index) null.
+ *
+ * - 내 행: 내 말풍선(.bg-bubble-user) 안의 본문만 읽는다
+ * - 캐릭터 행: 재생성 답변 중 지금 보이는 카드(.swiper-slide-active)만 읽는다.
+ *   생성 중에는 아직 카드가 없어서 행 전체를 읽는다
+ * - 본문(.chat) 하나가 블록 하나. 같은 화자의 블록이 이어지면(생성 중 덩어리) 하나로 합친다
+ */
+export function readRow(row: HTMLElement): Message | null {
+  const key = row.dataset.key ?? '';
+  const state = stateOf(key);
+  const index = Number(row.dataset.index);
+  if (state === null || !Number.isInteger(index)) return null;
+
+  const userBubble = row.querySelector(SEL.userBubble);
+  const scope = userBubble ?? row.querySelector(SEL.activeSlide) ?? row;
+
+  const blocks: Block[] = [];
+  for (const body of scope.querySelectorAll(SEL.body)) {
+    const speaker = speakerOf(body, row);
+    const segments = parseSegments(body);
+    const last = blocks[blocks.length - 1];
+    if (last && last.speaker === speaker) last.segments.push(...segments);
+    else blocks.push({ speaker, segments });
+  }
+
+  return { index, key, state, role: userBubble ? 'user' : 'char', blocks };
+}
+
+/** data-key 접두사로 상태를 정한다. 모르는 접두사면 null */
+function stateOf(key: string): Message['state'] | null {
+  for (const [prefix, state] of KEY_PREFIXES) {
+    if (key.startsWith(prefix)) return state;
+  }
+  return null;
+}
+
+/**
+ * 본문에서 위로 최대 SPEAKER_MAX_UP 단계 올라가며 화자 이름을 찾는다.
+ * 이름이 정확히 하나인 요소를 만나면 그 이름. 이름이 여러 개인 높이(여러 블록을 감싸는 곳)에
+ * 닿거나 끝까지 없으면 해설로 보고 null.
+ */
+function speakerOf(body: Element, row: Element): string | null {
+  let el: Element | null = body;
+  for (let up = 0; up < SPEAKER_MAX_UP && el && el !== row; up++) {
+    el = el.parentElement;
+    if (!el) break;
+    const names = el.querySelectorAll(SEL.speaker);
+    if (names.length === 1) return names[0].textContent?.trim() || null;
+    if (names.length > 1) return null;
+  }
+  return null;
+}
 
 /**
  * 본문(.chat) 하나를 대사·상황 묘사 조각으로 나눈다. 원래 순서를 지킨다.
