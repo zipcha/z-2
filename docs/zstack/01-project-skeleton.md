@@ -56,7 +56,16 @@
 ## 5. 이해 확인
 ### 질문과 내 답
 
+| # | 유형 | 질문 | 내 답 | 결과 |
+|---|---|---|---|---|
+| Q1 | 왜 | `bundle: true`를 빼면 크롬에서 `top.js`는? | top.js가 진입점이라 묶지 않으면 로그만 나올 것 | ❌ 묶지 않으면 `require("../shared/log")`가 남고, content script에는 `require`가 없어 첫 줄에서 에러. 로그도 표식도 안 남는다 → content script는 **파일 하나로 혼자 서야** 한다 |
+| Q2 | 만약 | `all_frames`를 지우면 frame 로그는? | 그래도 찍힐 것 | ❌ `matches`(어느 주소)와 `all_frames`(iframe 포함 여부)는 둘 다 맞아야 한다. 최상위 페이지는 `zeta-ai.io`라 frame.js는 어디서도 실행되지 않는다. **직접 실험으로 확인** (`[z2] top`만 찍힘) |
+| Q3 | 따라가기 | `roomIdFromPath('/ko/rooms/abc/')`, `('/ko/rooms/abc/messages')` | 정규식을 조각별로 풀어서 `abc`, `null` | ✅ |
+| Q4 | 왜 | warm.html을 거르는 이유는? | (처음엔 모름 → 설명 후 내 말로) `all_frames` 때문에 frame.js가 index.html, warm.html 둘 다에서 실행될 수 있다. 나중에 frame.js가 대화를 읽어 PiP로 보낼 때 warm.html에는 내용이 없어서 빈 내용이 PiP를 덮어쓸 수 있다 | ✅ (확인 질문) |
+
 ### 직접 수정
-- 과제:
-- 내가 한 변경:
+- 과제: `zeta-url.test.ts`에 "방 경로 뒤에 다른 경로가 더 붙으면 null" 테스트 추가 → 정규식 끝 `$`를 지워 깨뜨려 보고 → 되돌리기
+- 내가 한 변경: `2ecb2d5` 테스트 추가 (`/ko/rooms/abc/messages` → `null`). `$`를 지우면 이 테스트만 깨짐. 이유: `$`가 없으면 "뒤에 뭐가 더 붙어도" 앞부분만 맞으면 통과해서 `null` 대신 `'abc'`가 나온다. 되돌린 뒤 4개 모두 통과
 - 막힌 곳과 배운 것:
+  - 정규식은 이번에 처음 조각별로 읽어 봤다
+  - Q4에서 AI는 "거르지 않으면 지금 로그가 두 줄 나온다"고 예측했지만, **내 실험에서는 한 줄**이었다. AI가 다시 확인해 보니 오늘은 warm iframe 자체가 없었다(`6822d07`, `docs/zeta-map.md`). AI의 자신 있는 설명도 실행 중인 앱으로 확인하기 전에는 가설일 뿐이다
