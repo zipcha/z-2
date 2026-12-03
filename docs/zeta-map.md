@@ -15,6 +15,10 @@ https://zeta-ai.io/{locale}/rooms/{roomId}        ← 최상위 프레임
          └─ 헤더, 메시지 목록, 입력창 (전부 iframe 안)
 ```
 
+- 대화 iframe 속성: `sandbox="allow-scripts allow-same-origin"`, `allow="autoplay; clipboard-write; web-share"`. content script 주입에는 문제없음.
+- **주의**: `iframe[name^="zeta-scene-warm-"]`(`frame.pingpong.ai/v1/warm.html`)도 같은 접두사로 존재한다. 대화 iframe은 `/v1/index.html`. iframe 쪽 스크립트는 `warm.html`에서 동작하지 않게 한다.
+- 무료 계정에는 보상형 광고 슬롯(`google_ads_iframe_…/zeta-ai_pc_more_chat_reward02_0`)이 최상위 프레임에 있다. 사용자 관찰로는 전송 후 광고 팝업이 뜬다. 응답 생성에 영향을 주는지는 미확인.
+
 - 메시지와 입력창이 모두 **다른 출처(`frame.pingpong.ai`)의 iframe 안**에 있다.
 - 따라서 content script는 두 개가 필요하다.
   - 최상위(`zeta-ai.io`): PIP 창 열기 (Document PiP는 최상위 프레임에서만 열 수 있을 가능성이 높음, 스파이크로 확인)
@@ -29,20 +33,35 @@ Tailwind 레이아웃 클래스(`flex`, `py-2` 등)는 쓰지 않는다.
 | 대상 | 셀렉터 | 안정성 | 비고 |
 |---|---|---|---|
 | 메시지 목록 (스크롤 영역) | `[role="log"]` | 높음 | `aria-label="Chat messages"`는 영어 고정으로 보이지만 언어 설정에 따라 바뀔 수 있어 쓰지 않음. `flex-col-reverse` |
-| 메시지 하나 (가상 스크롤 행) | `[data-key^="message-"]` | 높음 | `data-key` = 메시지 고유 키 (`message-MESSAGE-{숫자}-{접미사}`), `data-index` = 순서 |
+| 메시지 하나 (가상 스크롤 행) | `[role="log"] [data-key]:not([data-key="first-guide"])` | 높음 | `data-index` = 순서. `data-key`는 상태에 따라 바뀜 (아래 "행 키의 변화") → **누적 기준은 `data-index`** |
 | 안내 행 | `[data-key="first-guide"]` | 높음 | "답변은 모두 AI가 생성한 내용이에요" (미러링 제외) |
 | 내 메시지 말풍선 | `.bg-bubble-user` | 중간 | 디자인 토큰 클래스. 레이아웃 클래스보다는 안정적 |
 | 캐릭터 메시지 말풍선 | `.swiper-slide-active .message-context-menu-trigger` | 중간 | 캐릭터 응답은 swiper 안에 있음 (재생성한 답변들이 슬라이드). **현재 선택된 답변 = `.swiper-slide-active`** |
-| 말풍선 본문 | `.chat` | 중간 | 안의 `<p>`가 문단 단위 |
+| 말풍선 본문 | `.chat` | 중간 | 캐릭터: 안의 `<p>`가 문단 단위. **내 메시지: `<p>` 없이 `.chat.whitespace-pre-wrap`에 텍스트가 바로 있음** (`*...*`는 내 메시지에서도 `<em>`으로 렌더링) |
 | **상황 묘사** | `.chat p > em` | 중간 | 기울임, `text-white/70`. 원문 `*...*`가 `<em>`으로 렌더링된 것으로 보임 |
 | **대사** | `.chat p` 중 `em`이 아닌 텍스트 | 중간 | 흰색 일반 텍스트 |
 | 화자 이름 | 말풍선 위의 `span.caption1` | 낮음 | 캐릭터 이름, 내 이름 모두 같은 클래스 |
-| 응답 생성 중 표시 | `[data-testid="message-loading"]` | 높음 | `data-paused` 속성이 있음. 스트리밍 감지에 쓸 수 있는지 확인 필요 |
+| 응답 생성 중 표시 | `[data-testid="message-loading"]` | 높음 | `data-paused` 속성이 있음. 평소에도 `data-paused="true"`로 떠 있으므로 **존재만으로 스트리밍 중이라고 판단할 수 없음** |
 | 입력창 묶음 | `[data-testid="composer-input-box"]` | 높음 | |
 | 입력창 | `textarea[name="message"]` | 높음 | `aria-label`/`placeholder`는 한국어라 언어마다 바뀜 → 쓰지 않음 |
 | 전송 버튼 | `[data-testid="chat-send-button"]` | 높음 | |
 | 별표 삽입 버튼 | `button[aria-label="Insert asterisk"]` | 중간 | 사용자도 `*...*`로 상황 묘사를 쓸 수 있음 |
 | 헤더 (캐릭터/플롯 이름) | `[data-testid="chat-header-profile"]` | 높음 | |
+
+### 행 키의 변화 (2026-12-03 스파이크로 확인)
+
+| 시점 | 내 메시지 행 | 캐릭터 응답 행 |
+|---|---|---|
+| 전송 직후 ~ 생성 중 | `pending-user-{id}` | `local-reply-{n}` (n은 페이지 로드 이후 1부터) |
+| 생성 완료 직후 | `message-MESSAGE-{숫자}-{접미사}` | `local-reply-{n}` 그대로 |
+| 새로고침 후 | `message-MESSAGE-…` | `message-MESSAGE-…` |
+
+### 스트리밍 중 본문 구조
+
+- 한 응답 안에 `.chat`이 **여러 개**(덩어리) 생긴다. 끝난 덩어리는 `<p>`/`<em>`으로 렌더링되고, 생성 중인 마지막 덩어리는 `<p>` 없이 원문 텍스트(`*...*` 그대로)로 늘어난다.
+- 생성이 끝나면 응답 전체가 `.swiper-slide-active` 안으로 들어간다.
+- `[data-testid="message-loading"]`은 평소에도 `data-paused="true"`로 존재한다. 스트리밍 판단은 `local-reply-` 행의 글자 수 변화로 한다.
+- 생성 중 원문의 문단 경계와 완료 후 `<p>` 경계가 다를 수 있다 (생성 중 한 덩어리였던 묘사가 완료 후 두 문단으로 나뉨). 완료 후 다시 읽으면 원본과 같아진다.
 
 ## 3. 확인된 사실
 
@@ -57,6 +76,10 @@ Tailwind 레이아웃 클래스(`flex`, `py-2` 등)는 쓰지 않는다.
 | 7 | 캐릭터 응답은 swiper로 감싸져 있고, 재생성 답변이 옆 슬라이드로 붙음 | iframe 내부 DOM | 2026-12-02 |
 | 8 | 응답은 스트리밍되며, 스트리밍 중에는 일부 동작이 제한됨 | 다국어 문구 | 2026-12-02 |
 | 9 | 입력창 근처에 크기 1px, 투명한 `input[type=text]`가 여러 개 있음 (포커스 관리용으로 추정, 무시) | iframe 내부 DOM | 2026-12-02 |
+| 10 | iframe content script 주입, background 중계 메시징, content script에서 Document PiP 열기 모두 동작 | 스파이크 확장 (`spike/extension`) | 2026-12-03 |
+| 11 | `textarea[name="message"]`에 네이티브 setter로 값 넣고 `input` 이벤트 → 전송 버튼 클릭으로 전송됨 | 스파이크 확장 | 2026-12-03 |
+| 12 | 전송 직후 내 메시지는 `pending-user-` 행으로 바로 나타나고, 응답은 약 1.5초 뒤 `local-reply-` 행에서 시작해 약 12초 동안 스트리밍됨 (제타패스 계정) | 스파이크 진단 | 2026-12-03 |
+| 13 | 스파이크 PIP가 스트리밍을 0.5초 단위로 따라가고, 완료 약 1.5초 뒤 "입력 중" 표시가 꺼짐 | 스파이크 PIP 기록 | 2026-12-03 |
 
 ## 4. 리스크
 
@@ -65,8 +88,13 @@ Tailwind 레이아웃 클래스(`flex`, `py-2` 등)는 쓰지 않는다.
 - **가상 스크롤**: 위로 스크롤하면 아래 메시지가 DOM에서 사라짐 → PIP 쪽에서 `data-key` 기준으로 누적 저장해야 함.
 - **swiper 슬라이드 변경**: 사용자가 다른 답변으로 넘기면 `swiper-slide-active`가 바뀜 → 같은 `data-key` 안의 내용 변경으로 감지해야 함.
 
+- **탭 숨김 시 렌더링 중단**: 제타 탭이 최소화되면 캐릭터 응답이 DOM에 그려지지 않는다 (내 메시지는 반영됨). 창을 다시 띄우면 한꺼번에 나타난다. MAIN world에서 `document.visibilityState`/`hidden`을 고정하고 rAF를 타이머로 대신 실행하면 해결됨. 페이지 동작을 바꾸는 조치라 제타 업데이트에 따라 깨질 수 있다.
+
 ## 5. 아직 모르는 것
 
-- [ ] 스트리밍 중에 `.chat` 안의 `<p>`가 어떤 식으로 늘어나는지 (글자 단위 갱신인지, 문단 단위 추가인지)
-- [ ] `data-index`가 시간 순서와 항상 일치하는지
+- [x] 스트리밍 중에 `.chat` 안의 `<p>`가 어떤 식으로 늘어나는지 → 2절 "스트리밍 중 본문 구조"
+- [ ] `data-index`가 시간 순서와 항상 일치하는지 (재생성, 메시지 삭제 시 포함)
+- [ ] 무료 계정에서 전송 후 뜨는 광고 팝업이 응답 생성을 막는지
 - [ ] 캐릭터가 여러 명인 플롯에서 화자 이름 표시 방식
+- [ ] 새 방 첫 화면의 "대화 프로필" 행 구조, 그리고 첫 캐릭터 메시지에 화자 이름(`span.caption1`)이 없는 이유
+- [ ] 탭 숨김 시 렌더링 중단의 원인이 Page Visibility API인지 rAF 중단인지

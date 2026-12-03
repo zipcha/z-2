@@ -63,17 +63,22 @@
 > 제타 구조에서 확인된 사실과 리스크는 `docs/zeta-map.md`에 기록한다. 메시지 영역이 iframe 안에 있고 가상 스크롤이라는 점이 아래 항목에 영향을 준다.
 
 - [x] zeta-scene iframe의 출처 확인 → `https://frame.pingpong.ai`
-- [ ] content script를 `frame.pingpong.ai` iframe에 주입할 수 있는가
-- [ ] PIP는 최상위 프레임에서 열고 DOM은 iframe에서 읽는 구조에서 두 프레임이 메시지를 주고받을 수 있는가
-- [ ] 가상 스크롤에서 화면 밖으로 사라지는 메시지를 PIP에 어떻게 유지할 것인가 (`data-key`로 누적)
-- [ ] Document Picture-in-Picture API를 content script에서 사용자 클릭으로 열 수 있는가
-- [ ] 제타 탭이 닫히거나 다른 페이지로 이동하면 PIP 창은 어떻게 되는가
+- [x] content script를 `frame.pingpong.ai` iframe에 주입할 수 있는가 → 가능. `all_frames: true`로 주입됨 (iframe은 `sandbox="allow-scripts allow-same-origin"`). 같은 출처의 `warm.html` iframe은 건너뛰어야 함 (2026-12-03 스파이크)
+- [x] PIP는 최상위 프레임에서 열고 DOM은 iframe에서 읽는 구조에서 두 프레임이 메시지를 주고받을 수 있는가 → 가능. background 서비스 워커가 `chrome.tabs.sendMessage`(`frameId: 0`)로 중계
+- [ ] 가상 스크롤에서 화면 밖으로 사라지는 메시지를 PIP에 어떻게 유지할 것인가 (`data-key`로 누적) → 누적 구현은 했고, 긴 대화에서 스크롤 검증은 아직
+- [x] Document Picture-in-Picture API를 content script에서 사용자 클릭으로 열 수 있는가 → 가능. 최상위 content script의 버튼 클릭으로 `documentPictureInPicture.requestWindow()` 성공
+- [ ] 제타 탭이 닫히거나 다른 페이지로 이동하면 PIP 창은 어떻게 되는가 → 같은 탭에서 다른 방으로 이동하면 PIP가 이전 방 메시지를 계속 보여주는 버그가 있었음. 방 ID 변경, iframe 재준비 시 초기화하도록 스파이크 수정. 탭을 닫았을 때는 아직 확인 안 함
+- [x] **제타 탭을 최소화해도 응답이 PIP에 실시간으로 오는가** → 확장 없이는 안 됨. 최소화하면 내 메시지만 반영되고, 캐릭터 응답은 창을 다시 띄워야 한꺼번에 나타남. 창이 작게라도 보이면 실시간으로 옴. MAIN world 스크립트(`spike/extension/keepalive.js`)로 Page Visibility API를 항상 "보임"으로 고정하고 rAF가 멈추면 타이머로 대신 실행하자, 최소화 상태에서도 실시간 스트리밍됨 (2026-12-03, 사용자 탭에서 확인). 두 조치 중 어느 쪽이 필요한지는 아직 구분 안 함
+- [ ] 최소화 5분 이상 지속 시(크롬의 강한 타이머 억제 구간)에도 응답이 오는가
 - [x] 제타 DOM에서 메시지 목록, 대사와 상황 묘사의 구분, 입력창, 전송 버튼을 찾을 수 있는가 → 셀렉터 후보는 `docs/zeta-map.md` 2절
 - [x] 제타 DOM에서 대사와 상황 묘사가 어떻게 구분되는가 → 상황 묘사는 `.chat p > em`, 대사는 `em`이 아닌 `p` 텍스트
-- [ ] PIP에서 받은 입력을 제타 입력창에 넣고 전송했을 때 제타(React 추정)가 정상적으로 인식하는가
-- [ ] 스트리밍 중인 응답을 MutationObserver로 추적할 수 있는가
+- [x] PIP에서 받은 입력을 제타 입력창에 넣고 전송했을 때 제타(React 추정)가 정상적으로 인식하는가 → 가능. 네이티브 `value` setter + `input` 이벤트 후 전송 버튼 클릭. 3회 전송 모두 성공
+- [x] 스트리밍 중인 응답을 MutationObserver로 추적할 수 있는가 → 가능 (제타패스 계정, 2026-12-03). `document.body` 전체를 감시하고 `local-reply-` 행을 읽으면 PIP가 0.5초 단위로 따라감. 처음 실패한 원인은 응답 행 키가 `message-`가 아니어서였음 (`docs/zeta-map.md` 2절)
+- [ ] 무료 계정의 보상형 광고: 전송 후 광고 팝업이 뜬다는 사용자 관찰이 있음. 광고가 응답을 실제로 멈추는지는 미확인 (처음에는 광고 때문이라고 봤지만, 실제 원인은 위 셀렉터 문제였음). 무료 계정으로 다시 확인하고, 필요하면 PIP에 "제타 탭에서 확인이 필요해요" 안내 추가 검토
 - [ ] 보스 키: PIP 창에 포커스가 없을 때도 단축키가 동작하는가 (`chrome.commands` 전역 단축키 등)
 - [ ] 보스 키: 투명도 0일 때 실제로 어떻게 보이는가. 웹 API로는 OS 창 자체를 투명하게 만들 수 없을 가능성이 높아서, 내용만 사라지고 빈 창이 남을 수 있다
+
+- [ ] 새 방 첫 화면에서 유저의 "대화 프로필" 행이 캐릭터 첫 메시지보다 먼저 나오고, PIP에서는 화자 이름 없이 "상대"로 표시됨. 프로필 행 구조 확인 후 제외할지 따로 표시할지 결정
 
 ## 8. 열린 질문
 
