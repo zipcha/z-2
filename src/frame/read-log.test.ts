@@ -45,11 +45,19 @@ describe('countMessages', () => {
           charRow(4, 'message-MESSAGE-1004-dddd', [speakerBlock('인물A', '<p>대사B</p>')]),
       ),
     );
-    expect(countMessages(readLog(log))).toEqual({ rows: 4, user: 2, char: 2, narration: 2 });
+    expect(countMessages(readLog(log))).toEqual({ rows: 4, user: 2, char: 2, narration: 2, final: 4, pending: 0, local: 0 });
   });
 
   it('결과에 대화 텍스트가 들어가지 않는다 (S2-8)', () => {
     const counts = countMessages(readLog(sampleLog()));
     expect(JSON.stringify(counts)).not.toMatch(/대사|인물/);
   });
+
+  it("상태별 개수를 센다 (S2-8)", () => {
+    const log = mount(
+      chatLog(
+        userRow(1, 'message-MESSAGE-1001-aaaa', '대사1') +
+          charRow(2, 'message-MESSAGE-1002-bbbb', [speakerBlock('인물A', '<p>대사A</p>')]) +
+          userRow(3, 'pending-user-abcd', '대사3') +
+    )
 });

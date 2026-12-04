@@ -26,6 +26,9 @@ export function countMessages(messages: Message[]) {
     user: messages.length - char.length,
     char: char.length,
     narration: char.flatMap((m) => m.blocks).filter((b) => b.speaker === null).length,
+    final: messages.filter((m) => m.state === 'final').length,
+    pending: messages.filter((m) => m.state === 'pending').length,
+    local: messages.filter((m) => m.state === 'local').length,
   };
 }
 
