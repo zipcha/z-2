@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { charRow, chatLog, firstGuideRow, mount, narrationBlock, speakerBlock, streamingRow, userRow } from './fixtures';
-import { countMessages, readLog } from './parse';
+import { countMessages } from '../shared/count';
+import { readLog } from './parse';
 
 // 가상 스크롤처럼 DOM 순서를 일부러 섞어 둔 목록:
 // DOM 순서 = 3, 안내, 1, 2 / data-index 순서 = 안내(0), 1, 2, 3

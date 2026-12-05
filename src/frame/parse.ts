@@ -18,20 +18,6 @@ export function readLog(log: Element): Message[] {
   return messages.sort((a, b) => a.index - b.index);
 }
 
-/** 헬스체크 로그용 개수 요약. 텍스트는 절대 담지 않는다 (S2-8) */
-export function countMessages(messages: Message[]) {
-  const char = messages.filter((m) => m.role === 'char');
-  return {
-    rows: messages.length,
-    user: messages.length - char.length,
-    char: char.length,
-    narration: char.flatMap((m) => m.blocks).filter((b) => b.speaker === null).length,
-    final: messages.filter((m) => m.state === 'final').length,
-    pending: messages.filter((m) => m.state === 'pending').length,
-    local: messages.filter((m) => m.state === 'local').length,
-  };
-}
-
 /**
  * 메시지 행 하나를 읽는다. 대화 행이 아니면(접두사를 모르는 키, 숫자가 아닌 data-index) null.
  *
