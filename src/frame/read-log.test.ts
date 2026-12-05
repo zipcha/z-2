@@ -7,7 +7,7 @@ import { countMessages, readLog } from './parse';
 function sampleLog(): HTMLElement {
   return mount(
     chatLog(
-      streamingRow(3, 'local-reply-1', speakerBlock('인물A', '대사3')) +
+      streamingRow(3,  'local-reply-1', speakerBlock('인물A', '대사3')) +
         firstGuideRow() +
         userRow(1, 'message-MESSAGE-1001-aaaa', '대사1') +
         userRow(2, 'pending-user-abcd', '대사2'),
@@ -55,9 +55,13 @@ describe('countMessages', () => {
 
   it("상태별 개수를 센다 (S2-8)", () => {
     const log = mount(
-      chatLog(
+    chatLog(
+      streamingRow(3,  'local-reply-1', speakerBlock('인물A', '대사3')) +
+        firstGuideRow() +
         userRow(1, 'message-MESSAGE-1001-aaaa', '대사1') +
-          charRow(2, 'message-MESSAGE-1002-bbbb', [speakerBlock('인물A', '<p>대사A</p>')]) +
-          userRow(3, 'pending-user-abcd', '대사3') +
-    )
-});
+        userRow(2, 'pending-user-abcd', '대사2'),
+      ),
+    );
+    expect(countMessages(readLog(log))).toEqual({ rows: 3, user: 2, char: 1, narration: 0, final: 1, pending:  1, local: 1})
+  }); 
+})
