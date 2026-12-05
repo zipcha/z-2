@@ -139,7 +139,23 @@ Claude가 어디를 고쳤는지 말하지 않고 코드 한 군데를 망가뜨
 ### 질문과 내 답
 
 1. **(추적)** 은관님이 제타에서 메시지를 보낸 순간부터 top 콘솔에 `[z2] top sync {... "pending":1 ...}`가 찍히기까지, **어떤 파일의 어떤 함수(또는 크롬 API)를 어떤 순서로** 거치나? (시작: 제타 화면에 `pending-user-` 행이 생김)
-   - A:
+   - A (2026-12-06, 힌트 3번 받음: 첫 파일, 부르는 곳 찾는 법, 받는 API 이름): ✅
+     ```
+     [frame] MutationObserver → gather → setTimeout(50ms) → readNow → onSnapshot(index.ts의 화살표 함수) → sendToTop
+       → chrome.runtime.sendMessage
+     [background] chrome.runtime.onMessage → routeOf → chrome.tabs.sendMessage(frameId 0)
+     [top] chrome.runtime.onMessage → isFrameSnapshot → store.apply → store.list → countMessages + countChars → (지난 줄과 다르면) log
+     ```
+   - 처음 헷갈린 것: 첫 파일이 `fixtures.ts`인지 `watch.ts`인지 → `fixtures.ts`는 테스트만 import한다. 실제로 실행되는지는 **빌드 진입점(`index.ts`)에서 import되는지**로 본다
+   - 놓쳤다가 찾은 것: `gather`와 `readNow` 사이의 `setTimeout` (정의한 함수만 따라가면 브라우저 타이머를 놓친다)
+   - 바로잡은 것
+     - `watchMessages`는 시작할 때 한 번만 불린다. 변화마다 불리는 건 `index.ts`가 넘긴 화살표 함수(`onSnapshot`)
+     - frame의 `countMessages`는 `if (!sentAny)` 때문에 대화방을 열 때 한 번만 돈다. `pending: 1`을 만드는 건 top 쪽 호출
+     - `readNow`는 콘솔에 찍지 않는다. 찍는 건 top
+     - 접두사 검사는 `'z2:frame:snapshot'`이 아니라 `FRAME_PREFIX`(`'z2:frame:'`)
+   - 내가 물은 것: "어디로 return하는지는 어떻게 알아?" → return은 **부른 곳**으로 간다. VS Code `Shift+F12`(모든 참조), `F12`(정의로), `Alt+←`(되돌아가기)
+   - 배운 것: `runtime.sendMessage`는 확장 본체(background)로, `tabs.sendMessage`는 특정 탭·프레임으로 간다. 받는 쪽은 둘 다 `runtime.onMessage`
+   - 배운 것: `if (json !== lastLine)`은 "지난번 찍은 줄과 다를 때만". 객체는 `!==`로 내용 비교가 안 돼서(같은 물건인지만 봄) JSON 글자로 바꿔 비교한다
 
 2. **(왜)** 헬스체크에서 답장 하나에 `top sync` 로그가 146줄 찍혔다. 그런데 frame에는 "50ms 모았다가 한 번 읽기"와 "결과가 같으면 안 보내기" 규칙이 있다. 그런데도 왜 이렇게 많이 보냈을까? 두 규칙이 각각 **무엇은 막고 무엇은 못 막는지**로 설명해 보기.
    - A:
