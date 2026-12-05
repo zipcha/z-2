@@ -151,9 +151,13 @@ type Message = {
   3. `sampleLog()`의 상태별 개수를 확인하는 테스트를 하나 추가한다
   4. `npm test` 통과하면 끝 (막히면 어디서 막혔는지만 말하기 → 그 부분만 힌트)
   - 쓸모: 단위 03에서 생성 중인 행이 언제 `local` → `final`로 바뀌는지 볼 때 쓴다
-- 내가 한 변경: (진행 중, 2026-12-04)
-  - [x] 1. `countMessages`에 `final`, `pending`, `local`을 `messages.filter((m) => m.state === …).length`로 추가
-  - [ ] 2~3. 기존 테스트 기대값 수정 — `final: 3`으로 적어서 **아직 실패 중**. 이 테스트의 행은 4개, 모두 `message-` → `final: 4`로 고쳐야 함 (확인까지 함, 수정만 남음)
-  - [ ] 4. `sampleLog()` 상태별 개수 테스트 추가 (생각할 것: `first-guide`는 세나?)
+- 내가 한 변경: 완료 (2026-12-05), `npm test` → Tests 24 passed
+  - `0731262` wip: `countMessages`에 `final`, `pending`, `local`을 `messages.filter((m) => m.state === …).length`로 추가, 기존 테스트 기대값을 `final: 4, pending: 0, local: 0`으로 수정
+  - `75b6d98` test: 상태별 개수 테스트 추가. `sampleLog()`와 같은 목록(local-reply 3, 안내, message 1, pending-user 2) → `{rows: 3, user: 2, char: 1, narration: 0, final: 1, pending: 1, local: 1}`
 - 막힌 곳과 배운 것:
   - 기대값에 과제 설명의 예시 숫자(실제 크롬 대화방 기준)를 그대로 썼다. 테스트의 기대값은 **그 테스트가 만든 가짜 목록**에서 세야 한다
+  - fixture 함수의 첫 매개변수는 `data-index`다. `sampleLog()`가 3, 안내, 1, 2로 섞인 건 가상 스크롤처럼 DOM 순서 ≠ 대화 순서를 일부러 만든 것
+  - `first-guide`(제타가 붙이는 "AI가 생성한 내용" 안내)와 인트로 해설(제작자가 넣은 첫 대화, `message-` 키)은 다른 행이다. `first-guide`는 **두 겹으로** 빠진다: ① `SEL.row`의 `:not([data-key="first-guide"])`가 아예 고르지 않고 ② 통과해도 맞는 접두사가 없어 `stateOf` → `null`
+  - 처음엔 `chatLog(...)` 안에서 `+`와 `,`를 섞어 썼다. `chatLog`는 문자열 **하나**를 받으므로 행 HTML을 전부 `+`로 이어야 한다
+  - **`expect`가 없는 테스트는 아무것도 검사하지 않고 통과한다** — 문법만 고치고 끝내면 안 된다
+  - **같은 숫자는 바뀐 걸 못 잡는다**: Claude가 `local`을 세는 줄을 `final`로 바꿔 봤더니(되돌림) 새 테스트는 통과했다. `final`, `pending`, `local`이 모두 1이라 서로 바뀌어도 숫자가 같기 때문. 기존 테스트(`final: 4, local: 0`)만 실패해서 잡았다 → 테스트 데이터의 개수는 서로 다르게 만든다 (새 테스트는 그대로 둠, 기존 테스트가 이 버그를 잡으므로)
