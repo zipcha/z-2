@@ -7,6 +7,9 @@
     "https://zeta-ai.io/*",
     "https://frame.pingpong.ai/*"
   ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
       "matches": ["https://zeta-ai.io/*"],
