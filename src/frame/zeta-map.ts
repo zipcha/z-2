@@ -42,3 +42,11 @@ export const KEY_PREFIXES: ReadonlyArray<readonly [string, Message['state']]> = 
 
 /** 대화 내용이 없는 보조 iframe의 경로 끝 (docs/zeta-map.md 1절) */
 export const WARM_FRAME_SUFFIX = '/warm.html';
+
+/**
+ * DOM 감시에서 지켜볼 속성 (단위 03). 글자와 태그 추가·삭제는 따로 지켜보고, 속성은 이것만 본다.
+ * - class: 재생성 카드를 넘기면 `swiper-slide-active`가 옮겨 간다
+ * - data-key: 전송 중 → 완료 때 행의 키가 바뀐다
+ * - data-index: 가상 스크롤이 행을 다른 칸에 다시 쓸 수 있다
+ */
+export const WATCH_ATTRIBUTES = ['class', 'data-key', 'data-index'];
