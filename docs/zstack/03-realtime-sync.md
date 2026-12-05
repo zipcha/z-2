@@ -66,16 +66,71 @@ Claude가 어디를 고쳤는지 말하지 않고 코드 한 군데를 망가뜨
 
 ## 2. 구현
 - 커밋:
+  - `afb3307` feat: 스냅샷 메시지 모양(protocol)과 data-index별로 모으는 top 저장소
+  - `cbd2194` feat: iframe의 스냅샷을 최상위 프레임으로 넘기는 background
+  - `796e3ac` feat: 제타 화면이 바뀌면 다시 읽어서 알려 주는 watchMessages
+  - `51e3722` refactor: countMessages를 shared/count.ts로 옮기고 글자 수 countChars 추가
+  - `aee0b2b` feat: frame은 화면이 바뀔 때마다 스냅샷을 보내고, top은 모아서 개수를 로그로 남긴다
+  - `2bbc898` fix: 로그의 객체를 JSON 글자로 찍는다
+- 파일 (메시지가 흘러가는 순서)
+
+| 파일 | 하는 일 |
+|---|---|
+| `src/frame/watch.ts` | body를 MutationObserver로 보고, 50ms 모았다가 `readLog`. 결과가 같으면 안 보냄 |
+| `src/frame/index.ts` | `watchMessages`의 결과를 `chrome.runtime.sendMessage`로 보냄 |
+| `src/shared/protocol.ts` | 스냅샷 모양 `{type: 'z2:frame:snapshot', messages}`, 받은 메시지 확인 `isFrameSnapshot` |
+| `src/background/route.ts` | 어디로 보낼지: `z2:frame:*`만, 같은 탭의 `frameId 0`으로 |
+| `src/background/index.ts` | `onMessage`로 받아 `tabs.sendMessage`로 넘김 |
+| `src/top/index.ts` | 스냅샷을 저장소에 반영하고 `[z2] top sync` 로그 |
+| `src/top/store.ts` | `data-index`별로 모으기, 방이 바뀌면 비우기 |
+| `src/shared/count.ts` | 로그용 개수(`countMessages`, 02에서 옮김)와 글자 수(`countChars`) |
+
+크롬 API를 부르는 곳은 세 `index.ts`뿐이고, 나머지는 크롬 없이 테스트한다.
 
 ## 3. 자동 검증
-- 테스트:
-- 헬스체크:
+- 테스트: `npm test` → Test Files 9 passed, Tests 42 passed (새로 18개: store 5, protocol 2, route 3, watch 6, count 2)
+- 타입: `npm run typecheck` → 오류 없음
+- 빌드: `npm run build` → `dist/top.js`, `dist/frame.js`, `dist/background.js`, `dist/manifest.json`
+- **테스트가 실제로 잡아내는지 확인** (일부러 깨뜨렸다가 되돌림)
+
+| 깨뜨린 것 | 실패한 테스트 |
+|---|---|
+| 저장소를 칸 번호 대신 키로 모음 | S3-3 "같은 칸의 키가 바뀌면…" |
+| 대화방이 바뀌어도 안 비움 | S3-4 "대화방이 바뀌면…" |
+| background의 "최상위가 보낸 건 안 보냄" 줄을 뺌 | "탭 밖에서 왔거나 최상위 프레임 자신이…" |
+| 모으지 않고 변화마다 바로 읽음 | S3-1 "짧은 사이의 변화 여러 번을…" (처음엔 변화 3번을 한꺼번에 줘서 못 잡았다 → 10ms 간격으로 바꿔서 잡음) |
+| 결과가 같아도 보냄 | S3-1 "읽은 결과가 같으면…" |
+| 지켜볼 속성에서 `data-key`를 뺌 | "키가 바뀌면(전송 중 → 완료) 다시 보낸다" |
+| **`WATCH_ATTRIBUTES` 자체가 없어짐** (Claude의 되돌리기 실수) | **테스트는 전부 통과**. 값이 `undefined`면 "모든 속성 감시"가 되어 동작이 같았다. 타입 검사만 잡는다 → 테스트 + 타입 검사를 둘 다 돌려야 하는 이유 |
+
+- 헬스체크 (S3-5): 2026-12-06 01:11, 은관님 크롬 (확장 새로고침), **Claude가 Claude in Chrome으로 top 콘솔을 직접 읽음**. 메시지는 은관님이 보냄
+
+| 시각 | 로그 (요약) | 뜻 |
+|---|---|---|
+| 01:11:43 | `rows 8, user 1, char 7, narration 2, final 8, chars 645` | 대화방을 열자마자 화면의 행 8개 |
+| 01:11:46 | `rows 10, user 2, char 8, pending 1, local 1, chars 650` | 은관님 메시지(`pending`)와 답장 칸(`local`)이 생김 |
+| 01:11:48 ~ 01:12:01 | `chars` 651 → 1034, 중간에 `narration` 2 → 3 | 답장이 약 13초 동안 늘어남 (스트리밍). 해설 블록이 새로 생김 |
+| 01:12:01 | `final 9, pending 0, local 1, chars 1035` | 생성이 끝나면서 내 메시지가 `final`로. 답장은 `local-reply-` 그대로 (`zeta-map.md` "행 키의 변화"와 같음) |
+| ~01:12:07 | 더 이상 로그 없음 | 멈춤 |
+
+  - 이번에 중계(iframe → background → top)가 실제 크롬에서 동작하는 것도 같이 확인했다 (S3-2)
+  - 처음엔 로그가 `Object`로만 나와 Claude가 숫자를 못 읽었다 → `log`가 객체를 JSON 글자로 찍게 바꿈 (`2bbc898`)
+  - **발견**: 답장 하나에 `top sync` 로그가 **146줄** 찍혔다 (약 70ms마다). 글자 수가 바뀔 때마다 찍기 때문. 동작은 맞지만 콘솔이 시끄럽다 → 5단계 직접 수정 과제 후보
 
 ## 4. 근거와 결정
 | 수용 기준 | 근거 |
 |---|---|
+| S3-1 | `watch.test.ts` "짧은 사이의 변화 여러 번을 모아서 한 번만 보낸다", "읽은 결과가 같으면 보내지 않는다" |
+| S3-2 | `route.test.ts` 3개 + 실제 크롬에서 top이 스냅샷을 받음 |
+| S3-3 | `store.test.ts` "같은 칸의 키가 바뀌면…", "생성 중인 답변이 늘어나면…" |
+| S3-4 | `store.test.ts` "스냅샷에서 사라진 칸…", "대화방이 바뀌면…" |
+| S3-5 | 위 헬스체크 표 (`pending` → `final`, `local` 등장 → `chars` 증가 → 멈춤) |
 
 - 결정:
+  - **로그를 JSON 글자로**: 콘솔에서 펼치지 않아도 보이고 Claude도 읽을 수 있다. 대신 DevTools에서 접고 펼치는 편의는 없어졌다
+  - **`countMessages`를 `shared/count.ts`로 옮김**: top이 frame의 `parse.ts`를 가져다 쓰면 "top이 iframe 구조를 안다"는 모양이 된다. 개수 세기는 DOM과 상관없는 `Message` 계산이라 공용 위치가 맞다. 은관님의 `read-log.test.ts`는 import 줄만 바뀜
+  - **frame의 `frame read` 로그는 처음 한 번만**: 이후 변화는 top 로그가 맡는다. 10초 안에 못 읽으면 `log-not-found` (02의 `no-rows` 구분은 없앰. 목록이 있고 행이 0개면 `rows: 0`으로 보인다)
+  - **보내기 실패는 무시**: 받는 쪽이 없을 때(확장 새로고침 직후 등) 다음 스냅샷이 다시 가므로, 재시도 코드를 두지 않았다
 
 ## 5. 이해 확인
 ### 질문과 내 답
