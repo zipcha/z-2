@@ -31,7 +31,7 @@ describe('groupBlocks', () => {
 
   it('이름이 없는 내 블록은 "나"로 그린다 (해설로 보지 않는다)', () => {
     const groups = groupBlocks([msg(1, 'user', [{ speaker: null, segments: [speech('대사1')] }])]);
-    expect(groups).toEqual([{ kind: 'person', name: '나', role: 'user', blocks: expect.any(Array) }]);
+    expect(groups).toEqual([{ kind: 'person', index: 1, name: '나', role: 'user', blocks: expect.any(Array) }]);
   });
 });
 
@@ -113,6 +113,37 @@ describe('createPipView', () => {
 
     view.sendResult(true);
     expect($('.banner').hidden).toBe(true);
+  });
+
+  it('아바타에는 성을 뺀 이름, 헤더에는 멤버 수와 아바타가 보인다 (단위 07)', () => {
+    view.update({ messages: [msg(1, 'char', [{ speaker: '한서아', segments: [speech('대사1')] }])], typing: false, notFound: false });
+    expect($('.msg .avatar').textContent).toBe('서아');
+    expect($('.msg .name').textContent).toBe('한서아');
+    expect($$('.faces .avatar').map((a) => a.textContent)).toEqual(['서아']);
+    expect($('.facepile').textContent).toBe('서아1');
+  });
+
+  it('이름 옆에는 메시지를 처음 본 시각이 보이고, 다시 그려도 바뀌지 않는다', () => {
+    document.head.innerHTML = '';
+    document.body.innerHTML = '';
+    let clock = new Date(2026, 11, 7, 15, 42);
+    view = createPipView(document, () => {}, () => clock);
+    const first = [msg(1, 'user', [{ speaker: '최은관', segments: [speech('대사1')] }])];
+    view.update({ messages: first, typing: false, notFound: false });
+    clock = new Date(2026, 11, 7, 15, 50);
+    view.update({ messages: [...first, msg(2, 'char', [{ speaker: '한서아', segments: [speech('대사2')] }])], typing: false, notFound: false });
+    expect($$('.msg .time').map((t) => t.textContent)).toEqual(['오후 3:42', '오후 3:50']);
+  });
+
+  it('입력창에 글이 있을 때만 보내기 버튼이 초록색(ready)이다', () => {
+    const input = $('textarea') as HTMLTextAreaElement;
+    const button = $('button.send');
+    expect(button.classList.contains('ready')).toBe(false);
+    input.value = '대사1';
+    input.dispatchEvent(new Event('input'));
+    expect(button.classList.contains('ready')).toBe(true);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(button.classList.contains('ready')).toBe(false);
   });
 
   it('메시지가 없으면 빈 안내를 보인다', () => {
