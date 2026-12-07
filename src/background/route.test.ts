@@ -21,4 +21,12 @@ describe('routeOf', () => {
     expect(routeOf(snapshot, { frameId: 123 })).toBeNull();
     expect(routeOf(snapshot, { tab: { id: 7 }, frameId: 0 })).toBeNull();
   });
+
+  it('최상위 프레임이 보낸 z2:top: 메시지는 같은 탭의 모든 프레임으로 보낸다 (단위 05)', () => {
+    expect(routeOf({ type: 'z2:top:send', text: '안녕' }, { tab: { id: 7 }, frameId: 0 })).toEqual({ tabId: 7 });
+  });
+
+  it('iframe이 보낸 z2:top: 메시지는 전달하지 않는다 (방향이 맞지 않음)', () => {
+    expect(routeOf({ type: 'z2:top:send', text: '안녕' }, fromIframe)).toBeNull();
+  });
 });
