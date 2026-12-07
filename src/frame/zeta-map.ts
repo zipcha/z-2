@@ -18,7 +18,17 @@ export const SEL = {
   speaker: 'span.caption1',
   /** 완성된 본문의 문단 */
   paragraph: 'p',
+  /** 입력창. aria-label/placeholder는 언어마다 바뀌어서 name으로 찾는다 (단위 05) */
+  textarea: 'textarea[name="message"]',
+  /** 전송 버튼 (단위 05) */
+  sendButton: '[data-testid="chat-send-button"]',
 } as const;
+
+/**
+ * 입력창에 글을 넣은 뒤 전송 버튼을 누르기까지 기다리는 시간 (단위 05).
+ * 제타(React)가 input 이벤트를 받고 버튼을 활성화하는 데 시간이 걸린다. 스파이크에서 100ms로 3회 모두 성공
+ */
+export const SEND_SETTLE_MS = 100;
 
 /** 완성된 본문에서 상황 묘사를 감싸는 태그 (원문의 `*...*`) */
 export const ACTION_TAG = 'EM';
