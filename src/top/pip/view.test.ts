@@ -1,0 +1,122 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Block, Message } from '../../shared/message';
+import { createPipView, groupBlocks } from './view';
+
+// 텍스트는 가짜 (대화 내용을 저장소에 남기지 않는다)
+const speech = (text: string) => ({ kind: 'speech' as const, text });
+const action = (text: string) => ({ kind: 'action' as const, text });
+function msg(index: number, role: Message['role'], blocks: Block[]): Message {
+  return { index, key: `message-MESSAGE-${index}`, state: 'final', role, blocks };
+}
+
+const conversation = [
+  msg(1, 'char', [{ speaker: null, segments: [action('해설1')] }]),
+  msg(2, 'user', [{ speaker: '나', segments: [speech('대사1'), action('묘사1')] }]),
+  msg(3, 'char', [
+    { speaker: '인물A', segments: [action('묘사2'), speech('대사2')] },
+    { speaker: '인물A', segments: [speech('대사3')] },
+    { speaker: '인물B', segments: [speech('대사4')] },
+  ]),
+];
+
+describe('groupBlocks', () => {
+  it('해설은 note, 같은 사람이 이어서 말한 블록은 하나로 묶는다', () => {
+    expect(groupBlocks(conversation).map((g) => (g.kind === 'note' ? 'note' : `${g.name}:${g.blocks.length}`))).toEqual([
+      'note',
+      '나:1',
+      '인물A:2',
+      '인물B:1',
+    ]);
+  });
+
+  it('이름이 없는 내 블록은 "나"로 그린다 (해설로 보지 않는다)', () => {
+    const groups = groupBlocks([msg(1, 'user', [{ speaker: null, segments: [speech('대사1')] }])]);
+    expect(groups).toEqual([{ kind: 'person', name: '나', role: 'user', blocks: expect.any(Array) }]);
+  });
+});
+
+describe('createPipView', () => {
+  let sent: string[];
+  let view: ReturnType<typeof createPipView>;
+
+  beforeEach(() => {
+    document.head.innerHTML = '';
+    document.body.innerHTML = '';
+    sent = [];
+    view = createPipView(document, (text) => sent.push(text));
+  });
+
+  const $ = (sel: string) => document.querySelector<HTMLElement>(sel)!;
+  const $$ = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)];
+
+  it('대사는 일반 글자, 상황 묘사는 action으로 원래 순서대로 그린다 (FR-6)', () => {
+    view.update({ messages: conversation, typing: false, notFound: false });
+    const lines = $$('.msg')[1].querySelectorAll('.line');
+    expect([...lines].map((l) => [l.textContent, l.classList.contains('action')])).toEqual([
+      ['묘사2', true],
+      ['대사2', false],
+      ['대사3', false],
+    ]);
+    expect($$('.note .line').map((l) => l.textContent)).toEqual(['해설1']);
+    expect($$('.msg .name').map((n) => n.textContent)).toEqual(['나', '인물A', '인물B']);
+  });
+
+  it('대화 텍스트는 HTML로 해석하지 않는다', () => {
+    view.update({ messages: [msg(1, 'char', [{ speaker: '<b>인물</b>', segments: [speech('<img src=x onerror=alert(1)>')] }])], typing: false, notFound: false });
+    expect(document.querySelector('img')).toBeNull();
+    expect($('.msg .line').textContent).toBe('<img src=x onerror=alert(1)>');
+  });
+
+  it('입력 중이면 마지막 캐릭터 이름으로 표시한다', () => {
+    view.update({ messages: conversation, typing: true, notFound: false });
+    expect($('.typing').textContent).toBe('인물B님이 입력 중입니다…');
+    view.update({ messages: conversation, typing: false, notFound: false });
+    expect($('.typing').textContent).toBe('');
+  });
+
+  it('제타 화면을 못 읽으면 안내를 띄운다 (요구사항 6절)', () => {
+    view.update({ messages: [], typing: false, notFound: true });
+    expect($('.banner').hidden).toBe(false);
+    expect($('.banner').textContent).toBe('제타 화면 구조를 읽지 못했어요');
+  });
+
+  it('Enter로 보내고 입력창을 비운다. 한글 조합 중 Enter와 빈 글은 보내지 않는다 (FR-7)', () => {
+    const input = $('textarea') as HTMLTextAreaElement;
+    input.value = '  대사1  ';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
+    expect(sent).toEqual([]);
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(sent).toEqual(['대사1']);
+    expect(input.value).toBe('');
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(sent).toEqual(['대사1']);
+  });
+
+  it('Shift+Enter는 보내지 않는다 (줄 바꿈)', () => {
+    const input = $('textarea') as HTMLTextAreaElement;
+    input.value = '대사1';
+    const e = new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, cancelable: true });
+    input.dispatchEvent(e);
+    expect(sent).toEqual([]);
+    expect(e.defaultPrevented).toBe(false);
+  });
+
+  it('보내기에 실패하면 알리고 보낸 글을 입력창에 되돌린다', () => {
+    const input = $('textarea') as HTMLTextAreaElement;
+    input.value = '대사1';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    view.sendResult(false);
+    expect(input.value).toBe('대사1');
+    expect($('.banner').hidden).toBe(false);
+
+    view.sendResult(true);
+    expect($('.banner').hidden).toBe(true);
+  });
+
+  it('메시지가 없으면 빈 안내를 보인다', () => {
+    view.update({ messages: [], typing: false, notFound: false });
+    expect($('.empty')).not.toBeNull();
+  });
+});
