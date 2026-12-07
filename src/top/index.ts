@@ -10,6 +10,7 @@ import { createPipView } from './pip/view';
 import { SLACK_THEME } from './pip/theme-slack';
 import { openPipWindow, pipSupported } from './pip/window';
 import { createStore } from './store';
+import { loadChannel, saveChannel } from './settings';
 import { createTypingTracker } from './typing';
 
 /** 보내기 요청 뒤 이 시간 안에 결과가 안 오면 실패로 본다 (iframe이 없거나 연결이 끊긴 경우) */
@@ -25,6 +26,9 @@ document.documentElement.dataset.z2 = 'top';
 const store = createStore();
 const typing = createTypingTracker();
 let notFound = false;
+// 사용자가 바꾼 채널 이름. PiP는 클릭 직후 열어야 해서(사용자 활성화) 미리 읽어 둔다
+let channel: string | undefined;
+void loadChannel().then((saved) => (channel = saved));
 let lastLine = '';
 
 let pip: { win: Window; view: ReturnType<typeof createPipView> } | null = null;
@@ -81,12 +85,20 @@ function requestSend(text: string): void {
 async function openPip(): Promise<void> {
   if (pip) return;
   try {
-    const win = await openPipWindow(SLACK_THEME.channel, () => {
+    const win = await openPipWindow(channel ?? SLACK_THEME.channel, () => {
       pip = null;
       log('pip', { open: false });
     });
     if (!win) return;
-    pip = { win, view: createPipView(win.document, requestSend) };
+    const view = createPipView(win.document, {
+      onSend: requestSend,
+      channel,
+      onRename: (next) => {
+        channel = next;
+        saveChannel(next);
+      },
+    });
+    pip = { win, view };
     log('pip', { open: true });
     render();
   } catch (e) {

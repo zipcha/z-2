@@ -7,6 +7,7 @@
     "https://zeta-ai.io/*",
     "https://frame.pingpong.ai/*"
   ],
+  "permissions": ["storage"],
   "background": {
     "service_worker": "background.js"
   },

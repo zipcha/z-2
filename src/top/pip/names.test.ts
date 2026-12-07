@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avatarLabel } from './names';
+import { avatarLabel, normalizeChannelName } from './names';
 
 describe('avatarLabel', () => {
   it('한글 세 글자 이름은 성을 뺀다', () => {
@@ -27,5 +27,21 @@ describe('avatarLabel', () => {
 
   it('빈 이름은 ?', () => {
     expect(avatarLabel('')).toBe('?');
+  });
+});
+
+describe('normalizeChannelName', () => {
+  it('공백은 -로, 영문은 소문자로, 앞의 #은 뺀다', () => {
+    expect(normalizeChannelName('  # Design Review 2026 ')).toBe('design-review-2026');
+    expect(normalizeChannelName('마케팅 팀')).toBe('마케팅-팀');
+  });
+
+  it('비면 null', () => {
+    expect(normalizeChannelName('   ')).toBeNull();
+    expect(normalizeChannelName('#')).toBeNull();
+  });
+
+  it('80자까지만', () => {
+    expect(normalizeChannelName('a'.repeat(100))).toHaveLength(80);
   });
 });

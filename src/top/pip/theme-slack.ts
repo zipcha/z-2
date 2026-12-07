@@ -22,7 +22,9 @@ svg { display: block; }
 .hd-top { display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 8px 0 10px; }
 .ch { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 6px; border-radius: 6px; font-weight: 900; font-size: 17px; }
 .ch:hover { background: #f4f4f4; }
+.ch { cursor: pointer; }
 .ch-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ch-edit { min-width: 0; width: 180px; font: inherit; color: inherit; border: 1px solid #1264a3; border-radius: 4px; padding: 0 4px; outline: 0; box-shadow: 0 0 0 1px #1264a3; }
 .ch .hash { font-weight: 900; }
 .hd-right { margin-left: auto; display: flex; align-items: center; gap: 2px; flex: none; }
 .pill { display: flex; align-items: center; gap: 3px; height: 28px; padding: 0 6px; border-radius: 6px; font-size: 13px; color: #1d1c1d; }

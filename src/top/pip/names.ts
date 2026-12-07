@@ -15,3 +15,21 @@ export function avatarLabel(name: string): string {
   const first = [...base][0];
   return first ? first.toUpperCase() : '?';
 }
+
+/** Slack 채널 이름 길이 제한과 같게 */
+export const CHANNEL_MAX = 80;
+
+/**
+ * 사용자가 입력한 채널 이름을 Slack 채널 이름처럼 다듬는다.
+ * 앞의 #은 빼고, 공백은 -로, 영문은 소문자로. 다듬은 결과가 비면 null (이전 이름을 유지한다)
+ */
+export function normalizeChannelName(input: string): string | null {
+  const name = input
+    .trim()
+    .replace(/^#+/, '')
+    .trim()
+    .replace(/\s+/g, '-')
+    .toLowerCase()
+    .slice(0, CHANNEL_MAX);
+  return name || null;
+}

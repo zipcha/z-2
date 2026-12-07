@@ -43,7 +43,7 @@ describe('createPipView', () => {
     document.head.innerHTML = '';
     document.body.innerHTML = '';
     sent = [];
-    view = createPipView(document, (text) => sent.push(text));
+    view = createPipView(document, { onSend: (text) => sent.push(text) });
   });
 
   const $ = (sel: string) => document.querySelector<HTMLElement>(sel)!;
@@ -126,7 +126,7 @@ describe('createPipView', () => {
     document.head.innerHTML = '';
     document.body.innerHTML = '';
     let clock = new Date(2026, 11, 7, 15, 42);
-    view = createPipView(document, () => {}, () => clock);
+    view = createPipView(document, { onSend: () => {}, now: () => clock });
     const first = [msg(1, 'user', [{ speaker: '최은관', segments: [speech('대사1')] }])];
     view.update({ messages: first, typing: false, notFound: false });
     clock = new Date(2026, 11, 7, 15, 50);
@@ -148,5 +148,56 @@ describe('createPipView', () => {
   it('메시지가 없으면 빈 안내를 보인다', () => {
     view.update({ messages: [], typing: false, notFound: false });
     expect($('.empty')).not.toBeNull();
+  });
+});
+
+describe('채널 이름 바꾸기', () => {
+  let renamed: string[];
+
+  beforeEach(() => {
+    document.head.innerHTML = '';
+    document.body.innerHTML = '';
+    renamed = [];
+    createPipView(document, { onSend: () => {}, channel: '디자인-리뷰', onRename: (c) => renamed.push(c) });
+  });
+
+  const $ = (sel: string) => document.querySelector<HTMLElement>(sel)!;
+  const edit = () => {
+    $('.ch').click();
+    return $('.ch-edit') as HTMLInputElement;
+  };
+
+  it('저장된 이름이 헤더, 입력창 안내, 창 제목에 보인다', () => {
+    expect($('.ch-name').textContent).toBe('디자인-리뷰');
+    expect(($('textarea') as HTMLTextAreaElement).placeholder).toBe('#디자인-리뷰에 메시지 보내기');
+    expect(document.title).toBe('디자인-리뷰');
+  });
+
+  it('이름을 누르고 Enter를 치면 다듬어서 바꾸고 알린다', () => {
+    const field = edit();
+    field.value = 'Weekly Sync';
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(renamed).toEqual(['weekly-sync']);
+    expect($('.ch-edit')).toBeNull();
+    expect($('.ch-name').textContent).toBe('weekly-sync');
+    expect(($('textarea') as HTMLTextAreaElement).placeholder).toBe('#weekly-sync에 메시지 보내기');
+  });
+
+  it('Esc는 취소, 빈 이름은 저장하지 않는다', () => {
+    let field = edit();
+    field.value = '다른-이름';
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    field = edit();
+    field.value = '   ';
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(renamed).toEqual([]);
+    expect($('.ch-name').textContent).toBe('디자인-리뷰');
+  });
+
+  it('한글 조합 중 Enter로는 끝나지 않는다', () => {
+    const field = edit();
+    field.value = '마케';
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
+    expect($('.ch-edit')).not.toBeNull();
   });
 });

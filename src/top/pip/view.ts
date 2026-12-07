@@ -3,7 +3,7 @@
 // 대화 내용은 언제나 textContent로만 넣는다 (제타 텍스트가 HTML로 해석되지 않게).
 import type { Block, Message } from '../../shared/message';
 import { ICONS } from './icons';
-import { avatarLabel } from './names';
+import { CHANNEL_MAX, avatarLabel, normalizeChannelName } from './names';
 import { SLACK_THEME, avatarColor } from './theme-slack';
 
 export type ViewState = {
@@ -50,11 +50,23 @@ export function formatTime(date: Date): string {
   return date.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
 }
 
-/**
- * @param now 지금 시각. 제타 DOM에는 메시지 시각이 없어서, 메시지를 **처음 본 시각**을 대신 보여 준다.
- *            PiP를 열기 전의 메시지는 확장이 그 메시지를 처음 읽은 시각이 된다 (테스트에서는 고정 시각을 넣는다)
- */
-export function createPipView(doc: Document, onSend: (text: string) => void, now: () => Date = () => new Date()) {
+export type PipViewOptions = {
+  onSend: (text: string) => void;
+  /** 사용자가 헤더의 채널 이름을 바꿨다 (다듬은 이름). 저장은 부른 쪽이 한다 */
+  onRename?: (channel: string) => void;
+  /** 처음 보일 채널 이름. 없으면 테마 기본값 */
+  channel?: string;
+  /**
+   * 지금 시각. 제타 DOM에는 메시지 시각이 없어서, 메시지를 **처음 본 시각**을 대신 보여 준다.
+   * PiP를 열기 전의 메시지는 확장이 그 메시지를 처음 읽은 시각이 된다 (테스트에서는 고정 시각을 넣는다)
+   */
+  now?: () => Date;
+};
+
+export function createPipView(doc: Document, options: PipViewOptions) {
+  const { onSend, onRename, now = () => new Date() } = options;
+  let channelName = options.channel ?? SLACK_THEME.channel;
+
   const style = doc.createElement('style');
   style.textContent = SLACK_THEME.css;
   doc.head.append(style);
@@ -62,8 +74,11 @@ export function createPipView(doc: Document, onSend: (text: string) => void, now
   // ---- 헤더: ☆ # 채널  ...  👤 N  허들 ⌄  알림  검색  ⋮ / 탭 줄 ----
   const header = el(doc, 'div', 'hd');
   const top = el(doc, 'div', 'hd-top');
-  const channel = el(doc, 'button', 'ch');
-  channel.append(el(doc, 'span', 'hash', '#'), el(doc, 'span', 'ch-name', SLACK_THEME.channel));
+  // 채널 이름은 눌러서 바꿀 수 있다 (안에 입력칸이 들어가야 해서 button이 아니라 div)
+  const channel = el(doc, 'div', 'ch');
+  channel.title = '채널 이름 바꾸기';
+  const channelLabel = el(doc, 'span', 'ch-name');
+  channel.append(el(doc, 'span', 'hash', '#'), channelLabel);
   const members = icon(doc, 'button', 'pill members', ICONS.person);
   const memberCount = el(doc, 'span', 'count');
   members.append(memberCount);
@@ -115,7 +130,6 @@ export function createPipView(doc: Document, onSend: (text: string) => void, now
   );
   const input = el(doc, 'textarea', '') as HTMLTextAreaElement;
   input.rows = 1;
-  input.placeholder = `#${SLACK_THEME.channel}에 메시지 보내기`;
   const tools = el(doc, 'div', 'tools');
   const sendButton = icon(doc, 'button', 'send', ICONS.send) as HTMLButtonElement;
   sendButton.type = 'submit';
@@ -142,6 +156,49 @@ export function createPipView(doc: Document, onSend: (text: string) => void, now
   let lastSent = '';
   /** 칸 번호 → 처음 본 시각 */
   const seenAt = new Map<number, Date>();
+
+  // ---- 채널 이름: 헤더, 입력창 안내 문구, 창 제목에 같이 쓴다 ----
+  function showChannel(): void {
+    channelLabel.textContent = channelName;
+    input.placeholder = `#${channelName}에 메시지 보내기`;
+    doc.title = channelName;
+  }
+  showChannel();
+
+  /** 채널 이름을 누르면 그 자리에서 입력칸이 된다. Enter나 바깥 클릭으로 저장, Esc로 취소 */
+  function startRename(): void {
+    if (channel.querySelector('input')) return;
+    const field = doc.createElement('input');
+    field.className = 'ch-edit';
+    field.value = channelName;
+    field.maxLength = CHANNEL_MAX;
+    let done = false;
+    const finish = (save: boolean) => {
+      if (done) return;
+      done = true;
+      const next = save ? normalizeChannelName(field.value) : null;
+      if (next && next !== channelName) {
+        channelName = next;
+        onRename?.(next);
+      }
+      field.replaceWith(channelLabel);
+      showChannel();
+    };
+    field.addEventListener('keydown', (e) => {
+      if (e.isComposing) return; // 한글 조합 중 Enter는 글자 확정
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        finish(true);
+      } else if (e.key === 'Escape') {
+        finish(false);
+      }
+    });
+    field.addEventListener('blur', () => finish(true));
+    channelLabel.replaceWith(field);
+    field.focus();
+    field.select();
+  }
+  channel.addEventListener('click', startRename);
 
   const syncSendButton = () => sendGroup.classList.toggle('ready', input.value.trim() !== '');
   const submit = () => {
