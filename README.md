@@ -1,4 +1,5 @@
 # z-2 — 제타 스텔스 메신저
+<img alt="z-2" src="https://github.com/user-attachments/assets/bdb99614-cb31-48ca-8cac-6fde9e019e72" width="100%"/>
 
 웹 [제타](https://zeta-ai.io)의 대화를 **업무 메신저처럼 생긴 작은 창**(Document Picture-in-Picture)에 띄워서, 그 창에서 대화를 이어갈 수 있게 해 주는 크롬 확장이다.
 
