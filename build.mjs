@@ -10,7 +10,12 @@ await mkdir(outdir, { recursive: true });
 
 await build({
   // 진입점 하나가 결과 파일 하나가 된다: src/top/index.ts → dist/top.js
-  entryPoints: { top: 'src/top/index.ts', frame: 'src/frame/index.ts', background: 'src/background/index.ts' },
+  entryPoints: {
+    top: 'src/top/index.ts',
+    frame: 'src/frame/index.ts',
+    background: 'src/background/index.ts',
+    keepalive: 'src/keepalive/index.ts',
+  },
   outdir,
   bundle: true, // import한 파일을 한 파일로 합친다 (content script는 import를 쓸 수 없다)
   format: 'iife', // 전역을 더럽히지 않게 즉시 실행 함수로 감싼다
