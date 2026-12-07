@@ -25,8 +25,6 @@ const MY_NAME_FALLBACK = '나';
 const CHAR_NAME_FALLBACK = '상대';
 /** 맨 아래에서 이 정도 안쪽이면 "맨 아래를 보고 있다"고 보고, 새 메시지가 오면 따라 내려간다 */
 const STICK_BOTTOM_PX = 40;
-/** 헤더의 멤버 아바타는 이만큼만 겹쳐 보인다 */
-const FACEPILE_MAX = 3;
 
 export function groupBlocks(messages: Message[]): Group[] {
   const groups: Group[] = [];
@@ -61,22 +59,33 @@ export function createPipView(doc: Document, onSend: (text: string) => void, now
   style.textContent = SLACK_THEME.css;
   doc.head.append(style);
 
-  // ---- 헤더 ----
+  // ---- 헤더: ☆ # 채널  ...  👤 N  허들 ⌄  알림  검색  ⋮ / 탭 줄 ----
   const header = el(doc, 'div', 'hd');
   const top = el(doc, 'div', 'hd-top');
   const channel = el(doc, 'button', 'ch');
-  channel.append(el(doc, 'span', 'hash', '#'), el(doc, 'span', 'ch-name', SLACK_THEME.channel), icon(doc, 'span', '', ICONS.chevron));
-  const facepile = el(doc, 'button', 'facepile');
-  const faces = el(doc, 'span', 'faces');
-  const memberCount = el(doc, 'span', '');
-  facepile.append(faces, memberCount);
+  channel.append(el(doc, 'span', 'hash', '#'), el(doc, 'span', 'ch-name', SLACK_THEME.channel));
+  const members = icon(doc, 'button', 'pill members', ICONS.person);
+  const memberCount = el(doc, 'span', 'count');
+  members.append(memberCount);
+  const huddle = icon(doc, 'button', 'pill', ICONS.headphones);
+  huddle.append('허들');
+  huddle.insertAdjacentHTML('beforeend', ICONS.chevron);
   const right = el(doc, 'div', 'hd-right');
-  right.append(facepile, icon(doc, 'button', 'icon-btn', ICONS.headphones));
-  top.append(channel, right);
+  right.append(
+    members,
+    huddle,
+    icon(doc, 'button', 'icon-btn', ICONS.bell),
+    icon(doc, 'button', 'icon-btn', ICONS.search),
+    icon(doc, 'button', 'icon-btn kebab', ICONS.kebab),
+  );
+  top.append(icon(doc, 'button', 'icon-btn star', ICONS.star), channel, right);
   const tabs = el(doc, 'div', 'tabs');
-  const messagesTab = icon(doc, 'span', 'tab on', ICONS.message);
-  messagesTab.append('메시지');
-  tabs.append(messagesTab, icon(doc, 'span', 'tab', ICONS.plus));
+  const tab = (svg: string, label: string, className = 'tab') => {
+    const node = icon(doc, 'span', className, svg);
+    node.append(label);
+    return node;
+  };
+  tabs.append(tab(ICONS.messageFilled, '메시지', 'tab on'), tab(ICONS.canvas, '프로젝트 개요'), icon(doc, 'span', 'tab add', ICONS.plus));
   header.append(top, tabs);
 
   const banner = el(doc, 'div', 'banner');
@@ -84,18 +93,25 @@ export function createPipView(doc: Document, onSend: (text: string) => void, now
   const list = el(doc, 'div', 'list');
   const typingLine = el(doc, 'div', 'typing');
 
-  // ---- 입력창 ----
+  // ---- 입력창: 서식 줄(모양만) / 입력 / 도구 줄(모양만) + 보내기 ----
   const form = el(doc, 'form', '') as HTMLFormElement;
   const fmt = el(doc, 'div', 'fmt');
+  const para = el(doc, 'span', 'icon-btn para', '¶');
+  para.insertAdjacentHTML('beforeend', ICONS.chevron);
   fmt.append(
     wrapText(doc, 'b', 'B'),
     wrapText(doc, 'i', 'I'),
+    wrapText(doc, 'u', 'U'),
     wrapText(doc, 's', 'S'),
+    para,
     el(doc, 'span', 'sep'),
     icon(doc, 'span', 'icon-btn', ICONS.link),
-    icon(doc, 'span', 'icon-btn', ICONS.list),
+    icon(doc, 'span', 'icon-btn', ICONS.olist),
+    icon(doc, 'span', 'icon-btn', ICONS.ulist),
     el(doc, 'span', 'sep'),
+    icon(doc, 'span', 'icon-btn', ICONS.quote),
     icon(doc, 'span', 'icon-btn', ICONS.code),
+    icon(doc, 'span', 'icon-btn', ICONS.codeBlock),
   );
   const input = el(doc, 'textarea', '') as HTMLTextAreaElement;
   input.rows = 1;
@@ -104,14 +120,19 @@ export function createPipView(doc: Document, onSend: (text: string) => void, now
   const sendButton = icon(doc, 'button', 'send', ICONS.send) as HTMLButtonElement;
   sendButton.type = 'submit';
   sendButton.title = '보내기';
+  const sendGroup = el(doc, 'span', 'send-group');
+  sendGroup.append(sendButton, el(doc, 'span', 'sep'), icon(doc, 'span', 'send-more', ICONS.chevron));
   tools.append(
-    icon(doc, 'span', 'icon-btn', ICONS.plusCircle),
+    icon(doc, 'span', 'icon-btn plus-circle', ICONS.plus),
     el(doc, 'span', 'icon-btn aa', 'Aa'),
     icon(doc, 'span', 'icon-btn', ICONS.emoji),
-    el(doc, 'span', 'icon-btn', '@'),
+    icon(doc, 'span', 'icon-btn', ICONS.at),
     el(doc, 'span', 'sep'),
+    icon(doc, 'span', 'icon-btn', ICONS.video),
     icon(doc, 'span', 'icon-btn', ICONS.mic),
-    sendButton,
+    el(doc, 'span', 'sep'),
+    icon(doc, 'span', 'icon-btn', ICONS.slash),
+    sendGroup,
   );
   form.append(fmt, input, tools);
   doc.body.append(header, banner, list, typingLine, form);
@@ -122,7 +143,7 @@ export function createPipView(doc: Document, onSend: (text: string) => void, now
   /** 칸 번호 → 처음 본 시각 */
   const seenAt = new Map<number, Date>();
 
-  const syncSendButton = () => sendButton.classList.toggle('ready', input.value.trim() !== '');
+  const syncSendButton = () => sendGroup.classList.toggle('ready', input.value.trim() !== '');
   const submit = () => {
     const text = input.value.trim();
     if (!text) return;
@@ -186,7 +207,6 @@ export function createPipView(doc: Document, onSend: (text: string) => void, now
 
       const groups = groupBlocks(state.messages);
       const names = [...new Set(groups.flatMap((g) => (g.kind === 'person' ? [g.name] : [])))];
-      faces.replaceChildren(...names.slice(0, FACEPILE_MAX).map((n) => avatar(doc, n)));
       memberCount.textContent = String(names.length);
 
       const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < STICK_BOTTOM_PX;
@@ -235,8 +255,8 @@ function icon(doc: Document, tag: string, className: string, svg: string): HTMLE
   return node;
 }
 
-/** 서식 버튼 모양 (B, I, S). 모양만 있고 동작은 없다 */
-function wrapText(doc: Document, tag: 'b' | 'i' | 's', text: string): HTMLElement {
+/** 서식 버튼 모양 (B, I, U, S). 모양만 있고 동작은 없다 */
+function wrapText(doc: Document, tag: 'b' | 'i' | 'u' | 's', text: string): HTMLElement {
   const box = el(doc, 'span', 'icon-btn');
   box.append(el(doc, tag, '', text));
   return box;

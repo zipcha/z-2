@@ -115,12 +115,11 @@ describe('createPipView', () => {
     expect($('.banner').hidden).toBe(true);
   });
 
-  it('아바타에는 성을 뺀 이름, 헤더에는 멤버 수와 아바타가 보인다 (단위 07)', () => {
+  it('아바타에는 성을 뺀 이름, 헤더에는 멤버 수가 보인다 (단위 07)', () => {
     view.update({ messages: [msg(1, 'char', [{ speaker: '한서아', segments: [speech('대사1')] }])], typing: false, notFound: false });
     expect($('.msg .avatar').textContent).toBe('서아');
     expect($('.msg .name').textContent).toBe('한서아');
-    expect($$('.faces .avatar').map((a) => a.textContent)).toEqual(['서아']);
-    expect($('.facepile').textContent).toBe('서아1');
+    expect($('.members .count').textContent).toBe('1');
   });
 
   it('이름 옆에는 메시지를 처음 본 시각이 보이고, 다시 그려도 바뀌지 않는다', () => {
@@ -135,9 +134,9 @@ describe('createPipView', () => {
     expect($$('.msg .time').map((t) => t.textContent)).toEqual(['오후 3:42', '오후 3:50']);
   });
 
-  it('입력창에 글이 있을 때만 보내기 버튼이 초록색(ready)이다', () => {
+  it('입력창에 글이 있을 때만 보내기 버튼 묶음이 초록색(ready)이다', () => {
     const input = $('textarea') as HTMLTextAreaElement;
-    const button = $('button.send');
+    const button = $('.send-group');
     expect(button.classList.contains('ready')).toBe(false);
     input.value = '대사1';
     input.dispatchEvent(new Event('input'));
