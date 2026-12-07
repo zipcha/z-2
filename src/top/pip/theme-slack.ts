@@ -42,7 +42,8 @@ svg { display: block; }
 /* ---- 메시지 목록 ---- */
 .list { flex: 1; overflow-y: auto; padding: 0 0 8px; }
 .empty { color: #616061; font-size: 13px; padding: 24px 16px; text-align: center; }
-.day { position: sticky; top: 0; z-index: 1; display: flex; justify-content: center; padding: 8px 0; }
+.day { position: relative; flex: none; display: flex; justify-content: center; padding: 8px 0; }
+.day[hidden] { display: none; }
 .day::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid #e8e8e8; }
 .day span { position: relative; display: flex; align-items: center; gap: 2px; padding: 2px 8px 2px 14px; border: 1px solid #e8e8e8; border-radius: 24px; background: #fff; font-size: 13px; font-weight: 700; }
 .msg { display: flex; gap: 8px; padding: 8px 20px 8px 16px; }

@@ -148,6 +148,13 @@ describe('createPipView', () => {
   it('메시지가 없으면 빈 안내를 보인다', () => {
     view.update({ messages: [], typing: false, notFound: false });
     expect($('.empty')).not.toBeNull();
+    expect($('.day').hidden).toBe(true);
+  });
+
+  it('"오늘" 구분선은 스크롤되는 목록 밖에 있어서 메시지를 가리지 않는다', () => {
+    view.update({ messages: conversation, typing: false, notFound: false });
+    expect($('.day').hidden).toBe(false);
+    expect($('.day').closest('.list')).toBeNull();
   });
 });
 

@@ -105,6 +105,12 @@ export function createPipView(doc: Document, options: PipViewOptions) {
 
   const banner = el(doc, 'div', 'banner');
   banner.hidden = true;
+  // "오늘" 구분선: 목록 밖, 헤더 바로 아래에 고정한다 (목록 안에서 sticky로 두면 스크롤할 때 메시지를 가린다)
+  const day = el(doc, 'div', 'day');
+  const dayLabel = icon(doc, 'span', '', ICONS.chevron);
+  dayLabel.prepend('오늘');
+  day.append(dayLabel);
+  day.hidden = true;
   const list = el(doc, 'div', 'list');
   const typingLine = el(doc, 'div', 'typing');
 
@@ -149,7 +155,7 @@ export function createPipView(doc: Document, options: PipViewOptions) {
     sendGroup,
   );
   form.append(fmt, input, tools);
-  doc.body.append(header, banner, list, typingLine, form);
+  doc.body.append(header, banner, day, list, typingLine, form);
 
   let notFound = false;
   let sendError: string | null = null;
@@ -267,11 +273,8 @@ export function createPipView(doc: Document, options: PipViewOptions) {
       memberCount.textContent = String(names.length);
 
       const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < STICK_BOTTOM_PX;
-      const day = el(doc, 'div', 'day');
-      const dayLabel = icon(doc, 'span', '', ICONS.chevron);
-      dayLabel.prepend('오늘');
-      day.append(dayLabel);
-      list.replaceChildren(...(groups.length ? [day, ...groups.map(renderGroup)] : [el(doc, 'div', 'empty', '아직 메시지가 없어요')]));
+      day.hidden = groups.length === 0;
+      list.replaceChildren(...(groups.length ? groups.map(renderGroup) : [el(doc, 'div', 'empty', '아직 메시지가 없어요')]));
       if (atBottom) list.scrollTop = list.scrollHeight;
 
       const typer = [...groups].reverse().find((g) => g.kind === 'person' && g.role === 'char');
