@@ -18,3 +18,11 @@
 - **지금 사실대로 답하면**: 스파이크(12/3)에서 background가 `chrome.tabs.sendMessage`로 중계하는 방식이 되는 걸 먼저 확인해서 그대로 갔다. `postMessage`와 비교해 보고 고른 건 아니다.
 - **근거**: `docs/requirements.md` 열린 질문, `docs/zeta-map.md` #10, `docs/zstack/03-realtime-sync.md`
 - **공부할 것**: `window.postMessage`로 iframe → 최상위 전달을 하면 무엇이 달라지는지 (누가 그 메시지를 볼 수 있나, background가 필요 없어지나, 출처 확인은 어떻게 하나). 직접 해 보고 결정 기록으로 남기기.
+
+## Q2. 최소화 대응에서 "보임" 고정과 화면 갱신 대신 돌리기, 둘 다 필요한가요?
+
+- **상태**: `모름`
+- **나올 곳**: p6 카드 ③
+- **지금 사실대로 답하면**: 스파이크(12/3)에서 두 조치를 함께 넣었을 때 5분 넘게 최소화해도 답장이 왔다. 하나씩 빼 보지는 않아서 어느 쪽이 꼭 필요한지는 모른다. `setTimeout` 대신 Web Worker를 쓴 이유는 기록이 있다: `setTimeout`은 5분 뒤 연쇄 타이머가 1분에 1번으로 억제돼 다시 멈췄다.
+- **근거**: `docs/requirements.md` 7절, `docs/zeta-map.md` 열린 질문, `src/keepalive/index.ts` 주석, 커밋 `a40b5ef`
+- **공부할 것**: `src/keepalive/index.ts`에서 1) "보임" 고정만 2) 화면 갱신 대신 돌리기만 남기고 각각 최소화해 보기. 결과를 zeta-map 열린 질문에 기록.
