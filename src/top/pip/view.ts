@@ -4,7 +4,7 @@
 import type { Block, Message } from '../../shared/message';
 import { ICONS } from './icons';
 import { CHANNEL_MAX, avatarLabel, normalizeChannelName } from './names';
-import { SLACK_THEME, avatarColor } from './theme-slack';
+import { SLACK_THEME, createAvatarColors } from './theme-slack';
 
 export type ViewState = {
   messages: Message[];
@@ -162,6 +162,8 @@ export function createPipView(doc: Document, options: PipViewOptions) {
   let lastSent = '';
   /** 칸 번호 → 처음 본 시각 */
   const seenAt = new Map<number, Date>();
+  /** 이름 → 아바타 색 (창에 등장한 순서대로) */
+  const avatarColor = createAvatarColors();
 
   // ---- 채널 이름: 헤더, 입력창 안내 문구, 창 제목에 같이 쓴다 ----
   function showChannel(): void {
@@ -259,7 +261,7 @@ export function createPipView(doc: Document, options: PipViewOptions) {
     for (const block of group.blocks) {
       for (const s of block.segments) content.append(el(doc, 'div', s.kind === 'action' ? 'line action' : 'line', s.text));
     }
-    row.append(avatar(doc, group.name), content);
+    row.append(avatar(doc, group.name, avatarColor(group.name)), content);
     return row;
   }
 
@@ -293,10 +295,10 @@ export function createPipView(doc: Document, options: PipViewOptions) {
   };
 }
 
-/** 이름으로 만든 아바타 박스 (성을 뺀 이름 + 이름마다 같은 색) */
-function avatar(doc: Document, name: string): HTMLElement {
+/** 이름으로 만든 아바타 박스 (성을 뺀 이름 + 그 사람의 색) */
+function avatar(doc: Document, name: string, color: string): HTMLElement {
   const box = el(doc, 'span', 'avatar', avatarLabel(name));
-  box.style.background = avatarColor(name);
+  box.style.background = color;
   return box;
 }
 

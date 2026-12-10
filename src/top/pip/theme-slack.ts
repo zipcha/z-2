@@ -88,11 +88,18 @@ button.send { display: flex; align-items: center; justify-content: center; width
 `,
 };
 
-/** 이름마다 늘 같은 아바타 색. Slack 기본 아바타처럼 진하고 차분한 색만 */
-const AVATAR_COLORS = ['#2eb67d', '#1264a3', '#e8912d', '#9b59b6', '#4a8f9f', '#cd2553', '#5b6a7d', '#36c5f0'];
+/** Slack 기본 아바타처럼 진하고 차분한 색만 */
+export const AVATAR_COLORS = ['#2eb67d', '#1264a3', '#e8912d', '#9b59b6', '#4a8f9f', '#cd2553', '#5b6a7d', '#36c5f0'];
 
-export function avatarColor(name: string): string {
-  let hash = 0;
-  for (const ch of name) hash = (hash * 31 + ch.codePointAt(0)!) >>> 0;
-  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+/**
+ * 창에 처음 등장한 순서대로 색을 준다. 한 번 받은 색은 그 창이 닫힐 때까지 바뀌지 않는다.
+ * 이름 해시로 고르면 대화 상대 두 명이 같은 색에 걸리는 일이 잦아서(31 ≡ -1 mod 8), 한 창 안에서 8명까지는 겹치지 않게 했다.
+ */
+export function createAvatarColors(): (name: string) => string {
+  const assigned = new Map<string, string>();
+  return (name) => {
+    let color = assigned.get(name);
+    if (!color) assigned.set(name, (color = AVATAR_COLORS[assigned.size % AVATAR_COLORS.length]));
+    return color;
+  };
 }

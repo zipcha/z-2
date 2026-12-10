@@ -122,6 +122,23 @@ describe('createPipView', () => {
     expect($('.members .count').textContent).toBe('1');
   });
 
+  it('아바타 색은 등장 순서대로 사람마다 다르고, 다시 그려도 바뀌지 않는다', () => {
+    // 예전 이름 해시로는 셋 다 같은 색이었던 이름들
+    const people = ['일진녀 수현', '최은관', '한서아'];
+    const colorsOf = () => $$('.msg .avatar').map((a) => a.style.background);
+    view.update({ messages: people.map((name, i) => msg(i + 1, 'char', [{ speaker: name, segments: [speech('대사1')] }])), typing: false, notFound: false });
+    const first = colorsOf();
+    expect(new Set(first).size).toBe(3);
+
+    // 앞사람이 다시 말해도, 순서가 바뀌어 그려져도 색은 그대로
+    view.update({
+      messages: [msg(4, 'char', [{ speaker: '한서아', segments: [speech('대사2')] }]), msg(5, 'char', [{ speaker: '일진녀 수현', segments: [speech('대사3')] }])],
+      typing: false,
+      notFound: false,
+    });
+    expect(colorsOf()).toEqual([first[2], first[0]]);
+  });
+
   it('이름 옆에는 메시지를 처음 본 시각이 보이고, 다시 그려도 바뀌지 않는다', () => {
     document.head.innerHTML = '';
     document.body.innerHTML = '';
