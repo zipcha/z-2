@@ -23,6 +23,11 @@ export function createStore() {
       for (const message of messages) byIndex.set(message.index, message);
     },
 
+    /** 지금 모으고 있는 대화방. 화면과 "입력 중" 판단이 방이 바뀐 걸 알아채는 데 쓴다 */
+    room(): string | null {
+      return roomId;
+    },
+
     /** 모아 둔 메시지 전부, 칸 번호 순 */
     list(): Message[] {
       return [...byIndex.values()].sort((a, b) => a.index - b.index);

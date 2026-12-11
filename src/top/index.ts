@@ -38,10 +38,11 @@ let sendTimer: ReturnType<typeof setTimeout> | undefined;
 /** PiP 창을 지금 저장소 내용으로 다시 그린다. "입력 중"이 시간이 지나 바뀔 수 있으면 그때 한 번 더 그린다 */
 function render(): void {
   const messages = store.list();
-  const state = typing.update(messages, Date.now());
+  const room = store.room();
+  const state = typing.update(messages, Date.now(), room);
   clearTimeout(recheckTimer);
   if (state.recheckInMs !== null) recheckTimer = setTimeout(render, state.recheckInMs + 10);
-  pip?.view.update({ messages, typing: state.typing, notFound });
+  pip?.view.update({ messages, typing: state.typing, notFound, room });
 }
 
 chrome.runtime.onMessage.addListener((msg) => {

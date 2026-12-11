@@ -42,5 +42,6 @@ describe('createStore', () => {
     store.apply('room-1', [msg(1, 'message-MESSAGE-1', '대사1'), msg(2, 'message-MESSAGE-2', '대사2')]);
     store.apply('room-2', [msg(1, 'message-MESSAGE-9', '다른 방 대사')]);
     expect(store.list().map((m) => m.key)).toEqual(['message-MESSAGE-9']);
+    expect(store.room()).toBe('room-2');
   });
 });

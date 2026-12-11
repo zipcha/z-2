@@ -19,9 +19,16 @@ export function createTypingTracker() {
   let lastSignature: string | null = null;
   // 처음 본 상태는 "방금 바뀐 것"이 아니다: PiP를 열자마자 예전 메시지를 보고 입력 중이라고 하지 않게
   let changedAt = -Infinity;
+  let lastRoom: string | null = null;
 
   return {
-    update(messages: Message[], now: number): Typing {
+    /** room: 지금 대화방. 방이 바뀌면 처음 연 것처럼 본다 (다른 방의 마지막 메시지와 비교하지 않게) */
+    update(messages: Message[], now: number, room: string | null = null): Typing {
+      if (room !== lastRoom) {
+        lastRoom = room;
+        lastSignature = null;
+        changedAt = -Infinity;
+      }
       const last = messages[messages.length - 1];
       if (!last) return { typing: false, recheckInMs: null };
 

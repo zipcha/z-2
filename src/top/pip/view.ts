@@ -11,6 +11,8 @@ export type ViewState = {
   typing: boolean;
   /** frame이 제타 메시지 목록을 못 찾았다 */
   notFound: boolean;
+  /** 지금 대화방. 바뀌면 "처음 본 시각"을 비운다 (칸 번호는 방마다 0부터 다시 시작한다) */
+  room?: string | null;
 };
 
 /**
@@ -160,8 +162,11 @@ export function createPipView(doc: Document, options: PipViewOptions) {
   let notFound = false;
   let sendError: string | null = null;
   let lastSent = '';
-  /** 칸 번호 → 처음 본 시각 */
+  /** 실패로 보고 보낸 글을 입력창에 되돌려 놓았다 (늦게 성공이 오면 다시 지운다) */
+  let restored = false;
+  /** 칸 번호 → 처음 본 시각. 대화방이 바뀌면 비운다 */
   const seenAt = new Map<number, Date>();
+  let shownRoom: string | null | undefined;
   /** 이름 → 아바타 색 (창에 등장한 순서대로) */
   const avatarColor = createAvatarColors();
 
@@ -213,6 +218,7 @@ export function createPipView(doc: Document, options: PipViewOptions) {
     const text = input.value.trim();
     if (!text) return;
     lastSent = text;
+    restored = false;
     input.value = '';
     syncSendButton();
     sendError = null;
@@ -269,6 +275,10 @@ export function createPipView(doc: Document, options: PipViewOptions) {
     update(state: ViewState): void {
       notFound = state.notFound;
       renderBanner();
+      if (state.room !== undefined && state.room !== shownRoom) {
+        shownRoom = state.room;
+        seenAt.clear();
+      }
 
       const groups = groupBlocks(state.messages);
       const names = [...new Set(groups.flatMap((g) => (g.kind === 'person' ? [g.name] : [])))];
@@ -283,11 +293,19 @@ export function createPipView(doc: Document, options: PipViewOptions) {
       typingLine.textContent = state.typing ? `${typer?.kind === 'person' ? typer.name : CHAR_NAME_FALLBACK}님이 입력 중입니다…` : '';
     },
 
-    /** 보내기 결과. 실패하면 알리고, 입력창이 비어 있으면 보낸 글을 되돌려 놓는다 */
+    /**
+     * 보내기 결과. 실패하면 알리고, 입력창이 비어 있으면 보낸 글을 되돌려 놓는다.
+     * 시간 초과로 실패 처리한 뒤에 성공이 늦게 오면, 되돌려 놓은 글을 다시 지운다 (그대로 두면 Enter 한 번에 두 번 보내진다)
+     */
     sendResult(ok: boolean): void {
       sendError = ok ? null : '보내지 못했어요. 제타 탭에서 확인해 주세요';
       if (!ok && !input.value) {
         input.value = lastSent;
+        restored = true;
+        syncSendButton();
+      } else if (ok && restored && input.value === lastSent) {
+        input.value = '';
+        restored = false;
         syncSendButton();
       }
       renderBanner();

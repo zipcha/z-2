@@ -151,6 +151,42 @@ describe('createPipView', () => {
     expect($$('.msg .time').map((t) => t.textContent)).toEqual(['오후 3:42', '오후 3:50']);
   });
 
+  it('대화방이 바뀌면 처음 본 시각을 새로 잰다 (칸 번호가 같아도 이전 방의 시각을 쓰지 않는다)', () => {
+    document.head.innerHTML = '';
+    document.body.innerHTML = '';
+    let clock = new Date(2026, 11, 7, 15, 42);
+    view = createPipView(document, { onSend: () => {}, now: () => clock });
+    const one = [msg(1, 'user', [{ speaker: '최은관', segments: [speech('대사1')] }])];
+    view.update({ messages: one, typing: false, notFound: false, room: 'room-1' });
+    clock = new Date(2026, 11, 7, 16, 5);
+    view.update({ messages: one, typing: false, notFound: false, room: 'room-1' });
+    expect($('.msg .time').textContent).toBe('오후 3:42');
+    view.update({ messages: one, typing: false, notFound: false, room: 'room-2' });
+    expect($('.msg .time').textContent).toBe('오후 4:05');
+  });
+
+  it('시간 초과로 실패 처리한 뒤 성공이 늦게 오면, 되돌려 놓은 글을 지운다 (두 번 보내지 않게)', () => {
+    const input = $('textarea') as HTMLTextAreaElement;
+    input.value = '대사1';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    view.sendResult(false);
+    expect(input.value).toBe('대사1');
+    view.sendResult(true);
+    expect(input.value).toBe('');
+    expect($('.banner').hidden).toBe(true);
+    expect($('.send-group').classList.contains('ready')).toBe(false);
+  });
+
+  it('되돌려 놓은 글을 사용자가 고쳤으면, 늦게 온 성공이 지우지 않는다', () => {
+    const input = $('textarea') as HTMLTextAreaElement;
+    input.value = '대사1';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    view.sendResult(false);
+    input.value = '대사1 고침';
+    view.sendResult(true);
+    expect(input.value).toBe('대사1 고침');
+  });
+
   it('입력창에 글이 있을 때만 보내기 버튼 묶음이 초록색(ready)이다', () => {
     const input = $('textarea') as HTMLTextAreaElement;
     const button = $('.send-group');

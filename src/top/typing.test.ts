@@ -40,6 +40,16 @@ describe('createTypingTracker', () => {
     expect(t.update([...confirmed, msg(4, 'local-reply-1', 'char', '대사')], 1800 + QUIET_MS).typing).toBe(false);
   });
 
+  it('대화방을 옮기면 처음 연 것처럼 본다: 새 방의 마지막이 내 메시지여도 입력 중이 아니다', () => {
+    const t = createTypingTracker();
+    t.update(old, 0, 'room-1');
+    // 다른 방: 마지막 메시지가 확정된 내 메시지. 방금 보낸 게 아니라 원래 그 방에 있던 것
+    const otherRoom = [msg(1, 'message-MESSAGE-7', 'user', '대사7')];
+    expect(t.update(otherRoom, 100, 'room-2').typing).toBe(false);
+    // 그 방에서 실제로 보내면 다시 따라간다
+    expect(t.update([...otherRoom, msg(2, 'pending-user-y', 'user', '대사8')], 200, 'room-2').typing).toBe(true);
+  });
+
   it('답변 행이 끝내 안 생기면 기다림이 끝난다', () => {
     const t = createTypingTracker();
     t.update(old, 0);
