@@ -9,7 +9,7 @@
 
 - 데스크톱 크롬 (Document Picture-in-Picture를 지원하는 116 이상)
 - [Node.js](https://nodejs.org)와 npm (v26.15.0에서 개발)
-- 웹 제타 계정
+- 제타(제타패스 가입) 계정
 
 ## 설치
 
