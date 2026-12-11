@@ -100,7 +100,7 @@ export function parseSegments(body: Element): Segment[] {
         push('action', node.textContent ?? '', paragraph);
         continue;
       }
-      // 원문 텍스트: `*`로 자르면 홀수 번째 조각이 `*` 안쪽(상황 묘사)이다
+      //원문 텍스트: `*`로 자르면 번호(i)가 홀수인 조각(1, 3, …)이 `*` 안쪽(상황 묘사)이다
       const parts = (node.textContent ?? '').split(ACTION_MARK);
       parts.forEach((part, i) => push(i % 2 === 1 ? 'action' : 'speech', part, paragraph));
     }
